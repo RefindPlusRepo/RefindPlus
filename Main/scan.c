@@ -78,9 +78,11 @@ BOOLEAN  LogNewLine      = FALSE;
 #endif
 
 BOOLEAN  HasMacOS        = FALSE;
+BOOLEAN  GotLoader       = FALSE;
 BOOLEAN  DisplayLoader   = FALSE;
 BOOLEAN  ScanningLoaders = FALSE;
 
+extern UINTN                  WholeDiskCount;
 extern UINTN                  MemTestEntryItemsCount;
 extern UINTN                  NetBootEntryItemsCount;
 extern UINTN                  ShellEntryItemsCount;
@@ -110,6 +112,7 @@ LOADER_LIST {
 
 /**
 Entry->OSType List:
+- '2' : OS2
 - 'B' : BSD
 - 'C' : Clover
 - 'E' : ELILO
@@ -117,6 +120,7 @@ Entry->OSType List:
 - 'H' : Haiku
 - 'L' : Linux Stub
 - 'M' : Mac OS
+- 'N' : IPXE
 - 'O' : OpenCore
 - 'R' : RefitVariant
 - 'S' : SDBoot
@@ -154,9 +158,9 @@ VOID GetBaseEntry (
     CHAR16             *InTokenName OPTIONAL,
     BOOLEAN             LogStartLine
 ) {
-    CHAR16 *TmpName;
-    CHAR16 *KernTag;
-    CHAR16 *StrKern;
+    CHAR16             *TmpName;
+    CHAR16             *KernTag;
+    CHAR16             *StrKern;
 
 
     KernTag = (
@@ -201,7 +205,7 @@ static
 BOOLEAN IsInstallerMac (
     REFIT_VOLUME *Volume
 ) {
-    BOOLEAN MacInstaller;
+    BOOLEAN       MacInstaller;
 
 
     MacInstaller = (
@@ -250,15 +254,19 @@ VOID VetCSR (VOID) {
 CHAR16 * GetShowName (
     IN CHAR16 *LinuxName
 ) {
-    CHAR16 *ShowName;      // Do *NOT* Free
-
-
     if (0);
-    else if (MyStriCmp (LinuxName, L"LinuxMint")) ShowName = L"Mint";
-    else if (IsStriStr (LinuxName, L"Opensuse"))  ShowName = L"OpenSUSE";
-    else                                          ShowName = LinuxName;
-
-    return ShowName;
+    else if (MyStriCmp (LinuxName, L"LinuxMint")) return StrDuplicate(L"Mint"    );
+    else if (IsStriStr (LinuxName, L"Opensuse" )) return StrDuplicate(L"OpenSUSE");
+    else if (MyStriCmp (LinuxName, L"SteamOS"  )) return StrDuplicate(L"Steam OS");
+    else if (MyStriCmp (LinuxName, L"Zorin"    )) return StrDuplicate(L"Zorin OS");
+    else if (MyStriCmp (LinuxName, L"MX"       )) return StrDuplicate(L"MX Linux");
+    else if (MyStriCmp (LinuxName, L"Pop"      )) return StrDuplicate(L"Pop!_OS" );
+    else if (MyStriCmp (LinuxName, L"SUSE"     )) return StrDuplicate(L"SUSE"    );
+    else {
+        return CapitalisedCase (
+            LinuxName, FALSE
+        );
+    }
 } // CHAR16 * GetShowName()
 
 // Creates a copy of a menu screen.
@@ -389,7 +397,7 @@ LOADER_ENTRY * CopyLoaderEntry (
 LOADER_ENTRY * InitializeLoaderEntry (
     IN LOADER_ENTRY *Entry
 ) {
-    LOADER_ENTRY *NewEntry;
+    LOADER_ENTRY    *NewEntry;
 
 
     NewEntry = AllocateZeroPool (
@@ -427,26 +435,26 @@ LOADER_ENTRY * InitializeLoaderEntry (
 // Returns a pointer to the new subscreen data structure,
 // or NULL if there were problems with allocating memory.
 REFIT_MENU_SCREEN * InitializeSubScreen (
-    IN LOADER_ENTRY *Entry
+    IN LOADER_ENTRY   *Entry
 ) {
     #if REFIT_DEBUG > 0
-    BOOLEAN                 CheckMute = FALSE;
+    BOOLEAN            CheckMute = FALSE;
     #endif
 
-    UINTN                   i;
-    CHAR16                 *NameOS;        // Do *NOT* Free
-    CHAR16                 *TmpStr;
-    CHAR16                 *TmpName;
-    CHAR16                 *FileName;
-    CHAR16                 *ShowName;      // Do *NOT* Free
-    CHAR16                 *LinuxName;
-    CHAR16                 *SearchName;
-    CHAR16                 *DisplayName;
-    CHAR16                 *RawOptions;
-    BOOLEAN                 CheckFlag;
-    BOOLEAN                 Found;
-    LOADER_ENTRY           *SubEntry;
-    REFIT_MENU_SCREEN      *SubScreen;
+    UINTN              i;
+    CHAR16            *NameOS;        // Do *NOT* Free
+    CHAR16            *TmpStr;
+    CHAR16            *TmpName;
+    CHAR16            *FileName;
+    CHAR16            *ShowName;      // Do *NOT* Free
+    CHAR16            *LinuxName;
+    CHAR16            *SearchName;
+    CHAR16            *DisplayName;
+    CHAR16            *RawOptions;
+    BOOLEAN            CheckFlag;
+    BOOLEAN            Found;
+    LOADER_ENTRY      *SubEntry;
+    REFIT_MENU_SCREEN *SubScreen;
 
 
     if (Entry->me.SubScreen != NULL) {
@@ -517,12 +525,16 @@ REFIT_MENU_SCREEN * InitializeSubScreen (
             ) ? L"Instance: Mac OS Installer" : L"Instance: Mac OS";
         }
         else if (Entry->OSType == 'W') {
-            if (MyStrStr (SubScreen->Title, L"Legacy")) {
+            if (MyStrStr (
+                SubScreen->Title, L"Legacy"
+            )) {
                 NameOS = (MyStrStr (SubScreen->Title, L"Legacy -"))
                     ? L"Instance: Windows (Legacy - NT/XP)"
                     : L"Instance: Windows (Legacy)";
             }
-            else if (MyStrStr (SubScreen->Title, L"UEFI")) {
+            else if (MyStrStr (
+                SubScreen->Title, L"UEFI"
+            )) {
                 NameOS = L"Instance: Windows (UEFI)";
             }
             else {
@@ -555,8 +567,12 @@ REFIT_MENU_SCREEN * InitializeSubScreen (
                         LinuxName
                     );
 
-                    SearchName = PoolPrint (L"- %s", ShowName);
-                    if (FindSubStr (SubScreen->Title, SearchName)) {
+                    SearchName = PoolPrint (
+                        L"- %s", ShowName
+                    );
+                    if (FindSubStr (
+                        SubScreen->Title, SearchName
+                    )) {
                         MY_FREE_POOL(DisplayName);
 
                         if (Entry->OSType == 'L') {
@@ -593,6 +609,7 @@ REFIT_MENU_SCREEN * InitializeSubScreen (
                         Found  =        TRUE;
                     }
 
+                    MY_FREE_POOL(ShowName);
                     MY_FREE_POOL(LinuxName);
                     MY_FREE_POOL(SearchName);
                 } // while
@@ -677,8 +694,10 @@ VOID GenerateSubScreen (
     LOG_INCREMENT();
     BREAD_CRUMB(L"%a:  A - MAIN START", __func__);
 
-    // Create the submenu
-    if (StrLen (Entry->Title) == 0) {
+    // Create Submenu
+    if (StrLen (
+        Entry->Title
+    ) == 0) {
         MY_FREE_POOL(Entry->Title);
     }
 
@@ -691,7 +710,7 @@ VOID GenerateSubScreen (
         return;
     }
 
-    // Loader specific submenu entries
+    // Loader Specific Submenu Entries
     if (Entry->OSType == 'M') {        // Entries for Mac OS
         LOG_SEP(L"X");
         BREAD_CRUMB(L"%a:  A1 - OSType M:- START", __func__);
@@ -815,7 +834,7 @@ VOID GenerateSubScreen (
             }
         } // if !(GlobalConfig.HideUIFlags & HIDEUI_FLAG_SINGLEUSER)
 
-        // Check for Apple hardware diagnostics
+        // Check for Apple Hardware Diagnostics
         if (!(GlobalConfig.HideUIFlags & HIDEUI_FLAG_HWTEST)) {
             UseSysAPFS = FALSE;
             // DA-TAG: Investigate This
@@ -1052,7 +1071,7 @@ VOID GenerateSubScreen (
     else if (Entry->OSType == 'X') {   // Entries for xom.efi
         LOG_SEP(L"X");
         BREAD_CRUMB(L"%a:  A1 - OSType X:- START", __func__);
-        // Skip the built-in selection and boot from hard disk only by default
+        // Skip built-in selection and by default, only boot from hard disk
         Entry->LoadOptions = L"-s -h";
 
         SubEntry = CopyLoaderEntry (Entry);
@@ -1092,12 +1111,13 @@ VOID GenerateSubScreen (
             BREAD_CRUMB(L"%a:  B 1a 1", __func__);
             if (!GetMenuEntryReturn (&SubScreen)) {
                 BREAD_CRUMB(L"%a:  B 1a 1a 1 - Resource Exhaustion!!", __func__);
+                BREAD_CRUMB(L"%a:  B 1a 2a 1 - Resource Exhaustion!!", __func__);
                 FreeMenuScreen (&SubScreen);
-                BREAD_CRUMB(L"%a:  B 1a 1a 2 - Break", __func__);
+                BREAD_CRUMB(L"%a:  B 1a 2a 2 - Break", __func__);
 
                 break;
             }
-            BREAD_CRUMB(L"%a:  B 1a 2", __func__);
+            BREAD_CRUMB(L"%a:  B 1a 3", __func__);
         }
 
         BREAD_CRUMB(L"%a:  B 2 - END", __func__);
@@ -1170,7 +1190,9 @@ VOID SetLoaderDefaults (
             BREAD_CRUMB(L"%a:  2b 2b 1", __func__);
             if (Entry->OSType == 'M') {
                 BREAD_CRUMB(L"%a:  2b 2b 1a 1", __func__);
-                if (IsStriStr (NameClues, L"opencore")) {
+                if (IsStriStr (
+                    NameClues, L"opencore"
+                )) {
                     BREAD_CRUMB(L"%a:  2b 2b 1a 1a 1", __func__);
                     // OpenCore is Often Wrongly Set as Mac OS
                     Entry->OSType =  'O';
@@ -1406,7 +1428,9 @@ VOID SetLoaderDefaults (
                                 if (VentoyName == NULL) break;
 
                                 BREAD_CRUMB(L"%a:  3a 1b 3b 4a 2a 1a 1a 1 - WHILE LOOP:- START ... Check for Ventoy Partition", __func__);
-                                if (MyStrBegins (VentoyName, Volume->FsName)) {
+                                if (MyStrBegins (
+                                    VentoyName, Volume->FsName
+                                )) {
                                     BREAD_CRUMB(L"%a:  3a 1b 3b 4a 2a 1a 1a 1a 1 - Found ... Set Ventoy Icon", __func__);
                                     FoundVentoy = TRUE;
                                     TargetName  = L"ventoy";
@@ -1439,10 +1463,13 @@ VOID SetLoaderDefaults (
                                 BREAD_CRUMB(L"%a:  3a 1b 3b 4a 2a 1a 2a 2", __func__);
                                 if (Volume->FsName != NULL) {
                                     BREAD_CRUMB(L"%a:  3a 1b 3b 4a 2a 1a 2a 2a 1", __func__);
-                                    if (!MyStriCmp (Volume->FsName, L"EFI") &&
-                                        !MyStriCmp (Volume->FsName, L"ESP") &&
-                                        !MyStriCmp (Volume->FsName, L"EFI System Partition")
-                                    ) {
+                                    if (!MyStriCmp (
+                                        Volume->FsName, L"EFI"
+                                    ) && !MyStriCmp (
+                                        Volume->FsName, L"ESP"
+                                    ) && !MyStriCmp (
+                                        Volume->FsName, L"EFI System Partition"
+                                    )) {
                                         BREAD_CRUMB(L"%a:  3a 1b 3b 4a 2a 1a 2a 2a 1a 1", __func__);
                                         TargetName = Volume->FsName;
                                     }
@@ -1524,7 +1551,9 @@ VOID SetLoaderDefaults (
                                     if (VentoyName == NULL) break;
 
                                     BREAD_CRUMB(L"%a:  3a 1b 3b 4a 2b 1a 2a 2a 1 - WHILE LOOP:- START ... Check for Ventoy Volume", __func__);
-                                    if (MyStrBegins (VentoyName, TargetName)) {
+                                    if (MyStrBegins (
+                                        VentoyName, TargetName
+                                    )) {
                                         BREAD_CRUMB(L"%a:  3a 1b 3b 4a 2b 1a 2a 2a 1a 1 - Found Ventoy Volume ... Set Ventoy Icon", __func__);
                                         FoundVentoy =      TRUE;
                                         TargetName  = L"ventoy";
@@ -1612,7 +1641,9 @@ VOID SetLoaderDefaults (
                             if (VentoyName == NULL) break;
 
                             BREAD_CRUMB(L"%a:  3a 1b 3b 5a 1a 1a 1 - WHILE LOOP:- START ... Check for Ventoy Partition", __func__);
-                            if (MyStrBegins (VentoyName, Volume->PartName)) {
+                            if (MyStrBegins (
+                                VentoyName, Volume->PartName
+                            )) {
                                 BREAD_CRUMB(L"%a:  3a 1b 3b 5a 1a 1a 1a 1 - Found ... Set Ventoy Icon", __func__);
                                 FoundVentoy = TRUE;
                                 TargetName  = L"ventoy";
@@ -1649,10 +1680,13 @@ VOID SetLoaderDefaults (
                                 !MyStrStr (Volume->PartName, L"Untitled")
                             ) {
                                 BREAD_CRUMB(L"%a:  3a 1b 3b 5a 1a 2a 2a 1", __func__);
-                                if (!MyStriCmp (Volume->PartName, L"EFI") &&
-                                    !MyStriCmp (Volume->PartName, L"ESP") &&
-                                    !MyStriCmp (Volume->PartName, L"EFI System Partition")
-                                ) {
+                                if (!MyStriCmp (
+                                    Volume->PartName, L"EFI"
+                                ) && !MyStriCmp (
+                                    Volume->PartName, L"ESP"
+                                ) && !MyStriCmp (
+                                    Volume->PartName, L"EFI System Partition"
+                                )) {
                                     BREAD_CRUMB(L"%a:  3a 1b 3b 5a 1a 2a 2a 1a 1", __func__);
                                     TargetName = Volume->PartName;
                                 }
@@ -1703,18 +1737,24 @@ VOID SetLoaderDefaults (
         GetImage = FALSE;
     }
 
-    // Detect specific loaders
+    // Detect Specific Loaders
     BREAD_CRUMB(L"%a:  5", __func__);
     TmpIconName = NULL;
     if (!FoundVentoy) {
         BREAD_CRUMB(L"%a:  5a A", __func__);
-        if (FindSubStr (LoaderPath, MACOSX_LOADER_PATH)) {
+        if (FindSubStr (
+            LoaderPath, MACOSX_LOADER_PATH
+        )) {
             BREAD_CRUMB(L"%a:  5a 1", __func__);
-            if (FileExists (Volume->RootDir, L"EFI\\RefindPlus\\config.conf") ||
-                FileExists (Volume->RootDir, L"EFI\\RefindPlus\\refind.conf") ||
-                FileExists (Volume->RootDir, L"EFI\\refind\\config.conf"    ) ||
-                FileExists (Volume->RootDir, L"EFI\\refind\\refind.conf"    )
-            ) {
+            if (FileExists (
+                Volume->RootDir, L"EFI\\RefindPlus\\config.conf"
+            ) || FileExists (
+                Volume->RootDir, L"EFI\\RefindPlus\\refind.conf"
+            ) || FileExists (
+                Volume->RootDir, L"EFI\\refind\\config.conf"
+            ) || FileExists (
+                Volume->RootDir, L"EFI\\refind\\refind.conf"
+            )) {
                 BREAD_CRUMB(L"%a:  5a 1a 1", __func__);
                 if (GetImage) {
                     MergeUniqueStrings (
@@ -1766,7 +1806,9 @@ VOID SetLoaderDefaults (
                 );
             }
         }
-        else if (IsStriStr (NameClues, L"grub")) {
+        else if (IsStriStr (
+            NameClues, L"grub"
+        )) {
             BREAD_CRUMB(L"%a:  5c_a 1", __func__);
             if (GetImage) {
                 MergeUniqueItems (
@@ -1791,7 +1833,7 @@ VOID SetLoaderDefaults (
             if (GetImage) {
                 MergeUniqueItems (
                     &TmpIconName,
-                    L"systemd,gummiboot,linux",
+                    L"systemd,gummiboot,uefi,linux",
                     L','
                 );
             }
@@ -1856,7 +1898,9 @@ VOID SetLoaderDefaults (
                 );
             }
         }
-        else if (MyStriCmp (NameClues, L"opencore.efi")) {
+        else if (MyStriCmp (
+            NameClues, L"opencore.efi"
+        )) {
             BREAD_CRUMB(L"%a:  5e 1", __func__);
             if (GetImage) {
                 MergeUniqueStrings (
@@ -1873,7 +1917,9 @@ VOID SetLoaderDefaults (
                 );
             }
         }
-        else if (MyStriCmp (NameClues, L"clover.efi")) {
+        else if (MyStriCmp (
+            NameClues, L"clover.efi"
+        )) {
             BREAD_CRUMB(L"%a:  5f 1", __func__);
             if (GetImage) {
                 MergeUniqueStrings (
@@ -1890,7 +1936,9 @@ VOID SetLoaderDefaults (
                 );
             }
         }
-        else if (IsStriStr (LoaderPath, L"\\refindplus\\")) {
+        else if (IsStriStr (
+            LoaderPath, L"\\refindplus\\"
+        )) {
             BREAD_CRUMB(L"%a:  5g 1", __func__);
             if (GetImage) {
                 MergeUniqueItems (
@@ -1904,7 +1952,9 @@ VOID SetLoaderDefaults (
             GotFlag       = TRUE;
             Entry->OSType =  'R';
         }
-        else if (IsStriStr (LoaderPath, L"\\refind\\")) {
+        else if (IsStriStr (
+            LoaderPath, L"\\refind\\"
+        )) {
             BREAD_CRUMB(L"%a:  5h 1 - A", __func__);
             if (GetImage) {
                 MergeUniqueItems (
@@ -1918,7 +1968,9 @@ VOID SetLoaderDefaults (
             GotFlag       = TRUE;
             Entry->OSType =  'R';
         }
-        else if (IsStriStr (LoaderPath, L"\\refit\\")) {
+        else if (IsStriStr (
+            LoaderPath, L"\\refit\\"
+        )) {
             BREAD_CRUMB(L"%a:  5i 1 - B", __func__);
             if (GetImage) {
                 MergeUniqueStrings (
@@ -1992,7 +2044,23 @@ VOID SetLoaderDefaults (
             GotFlag       = TRUE;
             Entry->OSType =  'H';
         }
-        else if (MyStriCmp (NameClues, L"diags.efi")) {
+        else if (IsStriStr (
+            LoaderPath, L"\\os2\\"
+        )) {
+            BREAD_CRUMB(L"%a:  5i_arca 1", __func__);
+            if (GetImage) {
+                MergeUniqueStrings (
+                    &TmpIconName, L"os2,aos,arca,arcaos", L','
+                );
+            }
+
+            BREAD_CRUMB(L"%a:  5i_arca 2", __func__);
+            GotFlag       = TRUE;
+            Entry->OSType =  '2';
+        }
+        else if (MyStriCmp (
+            NameClues, L"diags.efi"
+        )) {
             BREAD_CRUMB(L"%a:  5j 1", __func__);
             if (GetImage) {
                 MergeUniqueStrings (
@@ -2000,11 +2068,13 @@ VOID SetLoaderDefaults (
                 );
             }
         }
-        else if (
-            MyStriCmp (NameClues, L"e.efi")     ||
-            MyStriCmp (NameClues, L"elilo.efi") ||
-            IsStriStr (NameClues, L"elilo")
-        ) {
+        else if (MyStriCmp (
+            NameClues, L"e.efi"
+        ) || MyStriCmp (
+            NameClues, L"elilo.efi"
+        ) || IsStriStr (
+            NameClues, L"elilo"
+        )) {
             BREAD_CRUMB(L"%a:  5k 1", __func__);
             if (GetImage) {
                 MergeUniqueItems (
@@ -2023,7 +2093,9 @@ VOID SetLoaderDefaults (
                 );
             }
         }
-        else if (MyStriCmp (NameClues, L"xom.efi")) {
+        else if (MyStriCmp (
+            NameClues, L"xom.efi"
+        )) {
             BREAD_CRUMB(L"%a:  5l 1", __func__);
             if (GetImage) {
                 MergeUniqueItems (
@@ -2042,7 +2114,9 @@ VOID SetLoaderDefaults (
                 );
             }
         }
-        else if (IsStriStr (NameClues, L"ipxe")) {
+        else if (IsStriStr (
+            NameClues, L"ipxe"
+        )) {
             BREAD_CRUMB(L"%a:  5m 1", __func__);
             if (GetImage) {
                 MergeUniqueStrings (
@@ -2119,7 +2193,9 @@ VOID SetLoaderDefaults (
 
                 LOG_SEP(L"X");
                 BREAD_CRUMB(L"%a:  7a 1a 1a 1 - WHILE LOOP:- START", __func__);
-                if (IsListItem (Temp, BASE_LINUX_DISTROS)) {
+                if (IsListItem (
+                    Temp, BASE_LINUX_DISTROS
+                )) {
                     GotFlag = TRUE;
                     TmpIconName = StrDuplicate (L"linux");
                     BREAD_CRUMB(L"%a:  7a 1a 1a 1a 1", __func__);
@@ -2206,13 +2282,13 @@ CHAR16 * GetVolumeGroupName (
     IN CHAR16       *LoaderPath,
     IN REFIT_VOLUME *Volume
 ) {
-    UINTN   i;
-    UINTN   TestLen;
-    UINTN   NameLen;
-    UINTN   FlagLen;
-    CHAR16 *TempStr;
-    CHAR16 *DataTag;
-    CHAR16 *VolumeGroupName;
+    UINTN            i;
+    UINTN            TestLen;
+    UINTN            NameLen;
+    UINTN            FlagLen;
+    CHAR16          *TempStr;
+    CHAR16          *DataTag;
+    CHAR16          *VolumeGroupName;
 
 
     if (!GlobalConfig.SyncAPFS) {
@@ -2267,7 +2343,9 @@ CHAR16 * GetVolumeGroupName (
                 TempStr = StrDuplicate (
                     DataVolumes[i]->VolName
                 );
-                if (FindSubStr (TempStr, DataTag)) {
+                if (FindSubStr (
+                    TempStr, DataTag
+                )) {
                     FlagLen = StrLen (DataTag);
                     NameLen = StrLen (TempStr);
                     if (NameLen > FlagLen) {
@@ -2301,10 +2379,10 @@ LOADER_ENTRY * AddEfiLoaderEntry (
     IN EG_IMAGE                 *Icon   OPTIONAL,
     IN UINTN                     TypeTag
 ) {
-    CHAR16        *TempStr;
-    CHAR16        *FullTitle;
-    CHAR16        *OSIconName;
-    LOADER_ENTRY  *MenuEntry;
+    CHAR16                      *TempStr;
+    CHAR16                      *FullTitle;
+    CHAR16                      *OSIconName;
+    LOADER_ENTRY                *MenuEntry;
 
 
     MenuEntry = InitializeLoaderEntry (
@@ -2398,12 +2476,128 @@ LOADER_ENTRY * AddEfiLoaderEntry (
     } // switch
 
     return MenuEntry;
-} // LOADER_ENTRY * AddEfiLoaderEntry()
+} // static LOADER_ENTRY * AddEfiLoaderEntry()
 
+// Compares two EFI_TIME entities
+//
+// Returns:
+//  -1 if T1  < T2
+//   0 if T1 == T2
+//   1 if T1 >  T2
+static
+INTN TimeComp (
+    IN EFI_TIME *T1,
+    IN EFI_TIME *T2
+) {
+    if (T1->Year   != T2->Year  ) return (T1->Year   > T2->Year  ) ? 1 : -1;
+    if (T1->Month  != T2->Month ) return (T1->Month  > T2->Month ) ? 1 : -1;
+    if (T1->Day    != T2->Day   ) return (T1->Day    > T2->Day   ) ? 1 : -1;
+    if (T1->Hour   != T2->Hour  ) return (T1->Hour   > T2->Hour  ) ? 1 : -1;
+    if (T1->Minute != T2->Minute) return (T1->Minute > T2->Minute) ? 1 : -1;
+    if (T1->Second != T2->Second) return (T1->Second > T2->Second) ? 1 : -1;
+
+    return 0;
+} // static INTN TimeComp()
+
+// Inserts NewEntry into LoaderList, maintaining descending order
+// based on timestamp. Rescue kernels (vmlinuz-0-rescue) are always
+// appended at the end to avoid being selected by default.
+// The most recent entry will be at the head.
+static struct
+LOADER_LIST * AddLoaderListEntry (
+    struct LOADER_LIST *LoaderList,
+    struct LOADER_LIST *NewEntry
+) {
+    struct LOADER_LIST *LatestEntry;
+    struct LOADER_LIST *CurrentEntry;
+    struct LOADER_LIST *PrevEntry;
+    BOOLEAN             StringHere;
+    BOOLEAN             LinuxRescue;
+    INTN                TimeDiffTest;
+
+
+    if (LoaderList == NULL) {
+        return NewEntry;
+    }
+
+    // Handle "rescue" kernels
+    LinuxRescue = IsStriStr (
+        NewEntry->FileName, L"vmlinuz-0-rescue"
+    ) ? TRUE : FALSE;
+
+    if (LinuxRescue) {
+        // Append to end of list
+        CurrentEntry = LoaderList;
+        while (CurrentEntry->NextEntry != NULL) {
+            CurrentEntry = CurrentEntry->NextEntry;
+        }
+        CurrentEntry->NextEntry = NewEntry;
+        NewEntry->NextEntry = NULL;
+
+        return LoaderList;
+    }
+
+    // Handle "non-rescue" kernels
+    PrevEntry = NULL;
+    LatestEntry = CurrentEntry = LoaderList;
+
+    while (CurrentEntry != NULL) {
+        // Ignore existing rescue kernels in list
+        StringHere = IsStriStr (
+            CurrentEntry->FileName,
+            L"vmlinuz-0-rescue"
+        );
+        if (StringHere) {
+            PrevEntry = CurrentEntry;
+            CurrentEntry = CurrentEntry->NextEntry;
+
+            continue;
+        }
+
+        TimeDiffTest = TimeComp (
+            &(NewEntry->TimeStamp),
+            &(CurrentEntry->TimeStamp)
+        );
+        if (TimeDiffTest >= 0) break;
+
+        PrevEntry = CurrentEntry;
+        CurrentEntry = CurrentEntry->NextEntry;
+    } // while
+
+    NewEntry->NextEntry = CurrentEntry;
+
+    if (PrevEntry == NULL) {
+        LatestEntry = NewEntry;
+    }
+    else {
+        PrevEntry->NextEntry = NewEntry;
+    }
+
+    return LatestEntry;
+} // static VOID AddLoaderListEntry()
+
+// Delete the LOADER_LIST linked list
+static
+VOID CleanUpLoaderList (
+    struct LOADER_LIST *LoaderList
+) {
+    struct LOADER_LIST *Temp;
+
+
+    if (LoaderList == NULL) {
+        return;
+    }
+
+    while (LoaderList != NULL) {
+        Temp       = LoaderList;
+        LoaderList = LoaderList->NextEntry;
+        MY_FREE_POOL(Temp->FileName);
+        MY_FREE_POOL(Temp);
+    } // while
+} // static VOID CleanUpLoaderList()
 
 // Add a specified EFI boot loader to the list.
 // Uses automatic settings for icons/options etc.
-static
 LOADER_ENTRY * AddLoaderEntry (
     IN OUT CHAR16       *LoaderPath,
     IN     CHAR16       *LoaderTitle,
@@ -2411,23 +2605,23 @@ LOADER_ENTRY * AddLoaderEntry (
     IN     BOOLEAN       SubScreenReturn,
     IN     BOOLEAN       CheckLinux
 ) {
-    UINTN                   i;
-    CHAR16                 *KernFile;
-    CHAR16                 *NameClues;
-    CHAR16                 *DisplayName;
-    CHAR16                 *SearchName;
-    CHAR16                 *LinuxName;
-    CHAR16                 *ShowName;      // Do *NOT* Free
-    CHAR16                 *TmpName;       // Do *NOT* Free
-    CHAR16                 *TagBLS;
-    BOOLEAN                 Found;
-    BOOLEAN                 IsStub;
-    BOOLEAN                 GotUKI;
-    BOOLEAN                 GotSysD;
-    BOOLEAN                 GotGrub;
-    BOOLEAN                 GotElilo;
-    BOOLEAN                 GotPreBoot;
-    LOADER_ENTRY           *LoaderEntry;
+    UINTN                i;
+    CHAR16              *KernFile;
+    CHAR16              *NameStore;
+    CHAR16              *DisplayName;
+    CHAR16              *SearchName;
+    CHAR16              *LinuxName;
+    CHAR16              *ShowName;      // Do *NOT* Free
+    CHAR16              *TmpName;       // Do *NOT* Free
+    CHAR16              *TagBLS;
+    BOOLEAN              Found;
+    BOOLEAN              IsStub;
+    BOOLEAN              GotUKI;
+    BOOLEAN              GotSysD;
+    BOOLEAN              GotGrub;
+    BOOLEAN              GotElilo;
+    BOOLEAN              GotPreBoot;
+    LOADER_ENTRY        *LoaderEntry;
 
 
     if (!VolumeScanAllowed (
@@ -2498,7 +2692,9 @@ LOADER_ENTRY * AddLoaderEntry (
                     );
                     if (SearchName == NULL) break;
 
-                    if (FindSubStr (LoaderPath, SearchName)) {
+                    if (FindSubStr (
+                        LoaderPath, SearchName
+                    )) {
                         IsStub = TRUE;
                         LoaderEntry->OSType  = 'L';
                     }
@@ -2517,7 +2713,9 @@ LOADER_ENTRY * AddLoaderEntry (
                     SearchName = PoolPrint (
                         L"\\%s", LinuxName
                     );
-                    if (FindSubStr (LoaderPath, SearchName)) {
+                    if (FindSubStr (
+                        LoaderPath, SearchName
+                    )) {
                         Found = TRUE;
                         ShowName = GetShowName (
                             LinuxName
@@ -2553,6 +2751,7 @@ LOADER_ENTRY * AddLoaderEntry (
                                         L"Instance: Linux via Elilo - %s",
                                         ShowName
                                     );
+                        MY_FREE_POOL(ShowName);
                     } // if FindSubStr
 
                     MY_FREE_POOL(SearchName);
@@ -2575,24 +2774,26 @@ LOADER_ENTRY * AddLoaderEntry (
                             KernFile = Basename (
                                 LoaderPath
                             );
-                            if (!MyStrStr (KernFile, L".")) {
+                            if (!MyStrStr (
+                                KernFile, L"."
+                            )) {
                                 TmpName = KernFile;
                             }
                             else {
-                                NameClues = StripSetExtension (
+                                NameStore = StripSetExtension (
                                     L".signed", KernFile
                                 );
 
                                 MY_FREE_POOL(KernFile);
                                 KernFile = StripEfiExtension (
-                                    NameClues
+                                    NameStore
                                 );
 
                                 TmpName = StripSetExtension (
                                     L".signed", KernFile
                                 );
 
-                                MY_FREE_POOL(NameClues);
+                                MY_FREE_POOL(NameStore);
                                 MY_FREE_POOL(KernFile);
                                 KernFile = TmpName;
                             }
@@ -2605,35 +2806,43 @@ LOADER_ENTRY * AddLoaderEntry (
                                 );
                                 if (SearchName == NULL) break;
 
-                                NameClues = PoolPrint (L"%s-", SearchName);
-                                if (MyStrBegins (NameClues, KernFile)) {
+                                NameStore = PoolPrint (L"%s-", SearchName);
+                                if (MyStrBegins (
+                                    NameStore, KernFile
+                                )) {
                                     Found = TRUE; // To break loop
 
                                     TmpName = GetSubStrAfter (
-                                        NameClues, KernFile
+                                        NameStore, KernFile
                                     );
-                                    if (!MyStrStr (TmpName, L"-")) {
+                                    if (!MyStrStr (
+                                        TmpName, L"-"
+                                    )) {
                                         TmpName = KernFile;
                                     }
 
                                     // DA-TAG: Deliberate
-                                    if (MyStrBegins (L"linux-", TmpName)) {
-                                        MY_FREE_POOL(NameClues);
-                                        NameClues = GetSubStrAfter (
+                                    if (MyStrBegins (
+                                        L"linux-", TmpName
+                                    )) {
+                                        MY_FREE_POOL(NameStore);
+                                        NameStore = GetSubStrAfter (
                                             L"linux-", KernFile
                                         );
-                                        if (MyStrStr (NameClues, L"-")) {
-                                            TmpName = NameClues;
+                                        if (MyStrStr (
+                                            NameStore, L"-"
+                                        )) {
+                                            TmpName = NameStore;
                                         }
 
                                         // DA-TAG: Important!
                                         //         Deref to maintain TmpName
-                                        //         Bypasses NameClues free below
-                                        MY_SOFT_FREE(NameClues);
+                                        //         Bypasses NameStore free below
+                                        MY_SOFT_FREE(NameStore);
                                     }
                                 }
 
-                                MY_FREE_POOL(NameClues);
+                                MY_FREE_POOL(NameStore);
                                 MY_FREE_POOL(SearchName);
                             } // while
                         } // if !GlobalConfig.FoldLinuxKernels
@@ -2682,6 +2891,7 @@ LOADER_ENTRY * AddLoaderEntry (
                                                 L"Instance: Linux via Elilo - %s",
                                                 ShowName
                                             );
+                        MY_FREE_POOL(ShowName);
                     } // if LinuxName != NULL
                 } // if !Found
 
@@ -2699,53 +2909,89 @@ LOADER_ENTRY * AddLoaderEntry (
                 );
             }
             else {
-                NameClues = Basename (
+                NameStore = Basename (
                     LoaderPath
                 );
-                if (MyStriCmp (NameClues, FALLBACK_BASENAME)) {
-                    // Repurpose 'NameClues'
-                    MY_FREE_POOL(NameClues);
-                    NameClues = FindLastDirName (
-                        LoaderPath
-                    );
+                if (MyStriCmp (
+                    FALLBACK_BASENAME, NameStore
+                )) {
+                    if (MyStriCmp (
+                        FALLBACK_FULLNAME, LoaderPath
+                    )) {
+                        LoaderEntry->Title = StrDuplicate (
+                            L"UEFI Fallback File"
+                        );
+                    }
+                    else {
+                        MY_FREE_POOL(NameStore);
+                        NameStore = FindLastDirName (
+                            LoaderPath
+                        );
 
-                    LoaderEntry->Title = PoolPrint (
-                        L"%s File in '%s' Dir",
-                        FALLBACK_BASENAME, NameClues
-                    );
+                        LoaderEntry->Title = PoolPrint (
+                            L"'%s' ::: '%s'%s",
+                            FALLBACK_BASENAME,
+                            (NameStore != NULL) ? NameStore : LoaderPath,
+                            (NameStore != NULL) ? L" Dir"   : L""
+                        );
+                    }
                 }
-                else if (MyStriCmp (NameClues, L"bootmgfw.efi")) {
+                else if (
+                    MyStriCmp (NameStore, L"bootmgfw.efi")
+                ) {
                     LoaderEntry->OSType = 'W';
                     LoaderEntry->Title = PoolPrint (
                         L"Instance: Windows (UEFI) - %s",
                         LoaderPath
                     );
                 }
-                else if (IsStriStr (NameClues, L"Grub")) {
+                else if (
+                    LoaderEntry->OSType == 'G' ||
+                    IsStriStr (NameStore, L"Grub")
+                ) {
                     LoaderEntry->OSType = 'G';
                     LoaderEntry->Title = PoolPrint (
                         L"Instance: Grub - %s",
                         LoaderPath
                     );
                 }
-                else if (IsStriStr (NameClues, L"SystemD")) {
+                else if (
+                    LoaderEntry->OSType == 'S' ||
+                    IsStriStr (NameStore, L"SystemD")
+                ) {
                     LoaderEntry->OSType = 'S';
                     LoaderEntry->Title = PoolPrint (
                         L"Instance: SDBoot - %s",
                         LoaderPath
                     );
                 }
-                else if (MyStriCmp (NameClues, L"OpenCore.efi")) {
+                else if (
+                    LoaderEntry->OSType == 'O' ||
+                    MyStriCmp (NameStore, L"OpenCore.efi")
+                ) {
                     LoaderEntry->OSType = 'O';
                     LoaderEntry->Title = PoolPrint (
                         L"Instance: OpenCore - %s",
                         LoaderPath
                     );
                 }
-                else if (MyStriCmp (NameClues, L"Clover.efi")) {
+                else if (
+                    LoaderEntry->OSType == 'C' ||
+                    MyStriCmp (NameStore, L"Clover.efi")
+                ) {
                     LoaderEntry->OSType = 'C';
                     LoaderEntry->Title = PoolPrint (
                         L"Instance: Clover - %s",
+                        LoaderPath
+                    );
+                }
+                else if (
+                    LoaderEntry->OSType == '2' ||
+                    IsStriStr (LoaderPath, L"\\os2\\")
+                ) {
+                    LoaderEntry->OSType = '2';
+                    LoaderEntry->Title = PoolPrint (
+                        L"Instance: ArcaOS - %s",
                         LoaderPath
                     );
                 }
@@ -2754,7 +3000,7 @@ LOADER_ENTRY * AddLoaderEntry (
                         LoaderPath
                     );
                 }
-                MY_FREE_POOL(NameClues);
+                MY_FREE_POOL(NameStore);
             }
         }
     } // if/else LoaderTitle
@@ -2888,130 +3134,12 @@ LOADER_ENTRY * AddLoaderEntry (
     return LoaderEntry;
 } // LOADER_ENTRY * AddLoaderEntry()
 
-// Compares two EFI_TIME entities
-//
-// Returns:
-//  -1 if Time1  < Time2
-//   0 if Time1 == Time2
-//   1 if Time1 >  Time2
-static
-INTN TimeComp (
-    IN EFI_TIME *Time1,
-    IN EFI_TIME *Time2
-) {
-    if (Time1->Year   != Time2->Year  ) return (Time1->Year   > Time2->Year  ) ? 1 : -1;
-    if (Time1->Month  != Time2->Month ) return (Time1->Month  > Time2->Month ) ? 1 : -1;
-    if (Time1->Day    != Time2->Day   ) return (Time1->Day    > Time2->Day   ) ? 1 : -1;
-    if (Time1->Hour   != Time2->Hour  ) return (Time1->Hour   > Time2->Hour  ) ? 1 : -1;
-    if (Time1->Minute != Time2->Minute) return (Time1->Minute > Time2->Minute) ? 1 : -1;
-    if (Time1->Second != Time2->Second) return (Time1->Second > Time2->Second) ? 1 : -1;
-
-    return 0;
-} // static INTN TimeComp()
-
-// Inserts NewEntry into LoaderList, maintaining descending order
-// based on timestamp. Rescue kernels (vmlinuz-0-rescue) are always
-// appended at the end to avoid being selected by default.
-// The most recent entry will be at the head.
-static struct
-LOADER_LIST * AddLoaderListEntry (
-    struct LOADER_LIST *LoaderList,
-    struct LOADER_LIST *NewEntry
-) {
-    struct LOADER_LIST *LatestEntry;
-    struct LOADER_LIST *CurrentEntry;
-    struct LOADER_LIST *PrevEntry;
-    BOOLEAN             StringHere;
-    BOOLEAN             LinuxRescue;
-    INTN                TimeDiffTest;
-
-
-    if (LoaderList == NULL) {
-        return NewEntry;
-    }
-
-    // Handle "rescue" kernels
-    LinuxRescue = IsStriStr (
-        NewEntry->FileName, L"vmlinuz-0-rescue"
-    ) ? TRUE : FALSE;
-
-    if (LinuxRescue) {
-        // Append to end of list
-        CurrentEntry = LoaderList;
-        while (CurrentEntry->NextEntry != NULL) {
-            CurrentEntry = CurrentEntry->NextEntry;
-        }
-        CurrentEntry->NextEntry = NewEntry;
-        NewEntry->NextEntry = NULL;
-
-        return LoaderList;
-    }
-
-    // Handle "non-rescue" kernels
-    PrevEntry = NULL;
-    LatestEntry = CurrentEntry = LoaderList;
-
-    while (CurrentEntry != NULL) {
-        // Ignore existing rescue kernels in list
-        StringHere = IsStriStr (
-            CurrentEntry->FileName,
-            L"vmlinuz-0-rescue"
-        );
-        if (StringHere) {
-            PrevEntry = CurrentEntry;
-            CurrentEntry = CurrentEntry->NextEntry;
-
-            continue;
-        }
-
-        TimeDiffTest = TimeComp (
-            &(NewEntry->TimeStamp),
-            &(CurrentEntry->TimeStamp)
-        );
-        if (TimeDiffTest >= 0) break;
-
-        PrevEntry = CurrentEntry;
-        CurrentEntry = CurrentEntry->NextEntry;
-    } // while
-
-    NewEntry->NextEntry = CurrentEntry;
-
-    if (PrevEntry == NULL) {
-        LatestEntry = NewEntry;
-    }
-    else {
-        PrevEntry->NextEntry = NewEntry;
-    }
-
-    return LatestEntry;
-} // static VOID AddLoaderListEntry()
-
-// Delete the LOADER_LIST linked list
-static
-VOID CleanUpLoaderList (
-    struct LOADER_LIST *LoaderList
-) {
-    struct LOADER_LIST *Temp;
-
-
-    if (LoaderList == NULL) {
-        return;
-    }
-
-    while (LoaderList != NULL) {
-        Temp       = LoaderList;
-        LoaderList = LoaderList->NextEntry;
-        MY_FREE_POOL(Temp->FileName);
-        MY_FREE_POOL(Temp);
-    } // while
-} // static VOID CleanUpLoaderList()
-
 CHAR16 * SetVolKind (
     IN CHAR16 *OurItem,
     IN CHAR16 *VolName,
     IN UINT32  VolFSType
 ) {
-    CHAR16 *RetVal;
+    CHAR16    *RetVal;
 
 
     // DA-TAG: Order of Appearance is Important
@@ -3038,7 +3166,7 @@ CHAR16 * SetVolJoin (
     IN CHAR16  *OurItem,
     IN BOOLEAN  ForBoot
 ) {
-    CHAR16 *RetVal;
+    CHAR16     *RetVal;
 
 
     // DA-TAG: Order of Appearance is Important
@@ -3059,10 +3187,12 @@ CHAR16 * SetVolFlag (
     IN CHAR16 *OurItem,
     IN CHAR16 *VolName
 ) {
-    CHAR16 *RetVal;
+    CHAR16    *RetVal;
 
 
-    if (MyStrStr (OurItem, L" Stanza:")) {
+    if (MyStrStr (
+        OurItem, L" Stanza:"
+    )) {
         RetVal = L"";
     }
     else {
@@ -3076,12 +3206,9 @@ static
 CHAR16 * SetVolTypeEx (
     IN CHAR16 *VolName
 ) {
-    CHAR16 *RetVal = (
+    return (
         IsStriStr (VolName, L"Linux")
     ) ? L" Partition" : L" Linux Partition";
-
-
-    return RetVal;
 } // static CHAR16 * SetVolType()
 
 CHAR16 * SetVolType (
@@ -3089,7 +3216,7 @@ CHAR16 * SetVolType (
     IN CHAR16 *VolName,
     IN UINT32  VolFSType
 ) {
-    CHAR16 *RetVal;
+    CHAR16    *RetVal;
 
 
     // DA-TAG: Order of Appearance is Important
@@ -3135,12 +3262,12 @@ BOOLEAN ShouldScan (
     REFIT_VOLUME *Volume,
     CHAR16       *Path
 ) {
-    UINTN                   i;
-    CHAR16                 *VolName;
-    CHAR16                 *PathCopy;
-    CHAR16                 *DontScanDir;
-    CHAR16                 *VentoyName;
-    BOOLEAN                 ScanIt;
+    UINTN         i;
+    CHAR16       *VolName;
+    CHAR16       *PathCopy;
+    CHAR16       *DontScanDir;
+    CHAR16       *VentoyName;
+    BOOLEAN       ScanIt;
 
 
     if (GlobalConfig.NvramProtect &&
@@ -3152,13 +3279,15 @@ BOOLEAN ShouldScan (
         return FALSE;
     }
 
-    if (MyStriCmp (Path, SelfDirPath) &&
-        Volume->DeviceHandle == SelfVolume->DeviceHandle
+    if (Volume->DeviceHandle == SelfVolume->DeviceHandle &&
+        MyStriCmp (Path, SelfDirPath)
     ) {
         return FALSE;
     }
 
-    if (MyStrStr (Path, L"\\memtest")) {
+    if (MyStrStr (
+        Path, L"\\memtest"
+    )) {
         return FALSE;
     }
 
@@ -3167,9 +3296,11 @@ BOOLEAN ShouldScan (
     if (!ScanIt) {
         // Check for Ventoy here
         if (GlobalConfig.HandleVentoy) {
-            if (MyStriCmp (Path, L"EFI\\BOOT") &&
-                FileExists (Volume->RootDir, FALLBACK_FULLNAME)
-            ) {
+            if (MyStriCmp (
+                Path, L"EFI\\BOOT"
+            ) && FileExists (
+                Volume->RootDir, FALLBACK_FULLNAME
+            )) {
                 i = 0;
                 while (!ScanIt) {
                     VentoyName = FindCommaDelimited (
@@ -3177,10 +3308,13 @@ BOOLEAN ShouldScan (
                     );
                     if (VentoyName == NULL) break;
 
-                    if (MyStrBegins (VentoyName, Volume->VolName) ||
-                        MyStrBegins (VentoyName, Volume->FsName)  ||
-                        MyStrBegins (VentoyName, Volume->PartName)
-                    ) {
+                    if (MyStrBegins (
+                        VentoyName, Volume->FsName
+                    ) || MyStrBegins (
+                        VentoyName, Volume->VolName
+                    ) || MyStrBegins (
+                        VentoyName, Volume->PartName
+                    )) {
                         ScanIt = TRUE;
                     }
                     MY_FREE_POOL(VentoyName);
@@ -3195,11 +3329,15 @@ BOOLEAN ShouldScan (
     // Check if any explicit volume declaration in Path is *NOT* Volume
     VolName  = NULL;
     PathCopy = StrDuplicate (Path);
-    if (SplitVolumeAndFilename (&PathCopy, &VolName)) {
+    if (SplitVolumeAndFilename (
+        &PathCopy, &VolName
+    )) {
         if (VolName) {
-            if (!MyStriCmp (VolName, Volume->FsName) &&
-                !MyStriCmp (VolName, Volume->PartName)
-            ) {
+            if (!MyStriCmp (
+                VolName, Volume->FsName
+            ) && !MyStriCmp (
+                VolName, Volume->PartName
+            )) {
                 ScanIt = FALSE;
             }
             MY_FREE_POOL(VolName);
@@ -3227,16 +3365,18 @@ BOOLEAN ShouldScan (
             DontScanDir
         );
         if (VolName == NULL) {
-            if (MyStriCmp (DontScanDir, Path)) {
+            if (MyStriCmp (
+                DontScanDir, Path
+            )) {
                 ScanIt = FALSE;
             }
         }
         else {
-            if (MyStriCmp (DontScanDir, Path) &&
-                VolumeMatchesDescription (
-                    Volume, VolName
-                )
-            ) {
+            if (MyStriCmp (
+                DontScanDir, Path
+            ) && VolumeMatchesDescription (
+                Volume, VolName
+            )) {
                 ScanIt = FALSE;
             }
         }
@@ -3272,15 +3412,19 @@ BOOLEAN DuplicatesFallback (
     BOOLEAN          AreIdentical;
 
 
-    if (!FileExists (Volume->RootDir, FileName) ||
-        !FileExists (Volume->RootDir, FALLBACK_FULLNAME)
-    ) {
+    if (!FileExists (
+        Volume->RootDir, FileName
+    ) || !FileExists (
+        Volume->RootDir, FALLBACK_FULLNAME
+    )) {
         return FALSE;
     }
 
     CleanUpPathNameSlashes (FileName);
 
-    if (MyStriCmp (FileName, FALLBACK_FULLNAME)) {
+    if (MyStriCmp (
+        FileName, FALLBACK_FULLNAME
+    )) {
         // Identical filenames ... so not a duplicate
         return FALSE;
     }
@@ -3369,9 +3513,9 @@ BOOLEAN DuplicatesFallback (
 // NB: *FullName MUST be properly cleaned up (using 'CleanUpPathNameSlashes')
 static
 BOOLEAN IsSymbolicLink (
-    REFIT_VOLUME  *Volume,
-    CHAR16        *FullName,
-    EFI_FILE_INFO *DirEntry
+    REFIT_VOLUME    *Volume,
+    CHAR16          *FullName,
+    EFI_FILE_INFO   *DirEntry
 ) {
     EFI_FILE_HANDLE  FileHandle;
     EFI_FILE_INFO   *FileInfo;
@@ -3398,26 +3542,6 @@ BOOLEAN IsSymbolicLink (
     return (DirEntry->FileSize != FileSize2);
 } // BOOLEAN IsSymbolicLink()
 
-static
-BOOLEAN VetExtension (
-    CHAR16        *FullName
-) {
-    CHAR16        *Extension;
-    BOOLEAN        VettedExt;
-
-    Extension = FindExtension (FullName);
-    if (Extension == NULL) return FALSE;
-
-    VettedExt = (
-        MyStriCmp (Extension, L".efi") ||
-        MyStriCmp (Extension, L".signed")
-    );
-
-    MY_FREE_POOL(Extension);
-
-    return VettedExt;
-} // BOOLEAN VetExtension()
-
 // Scan an individual directory for EFI boot loader files and, if found,
 // add them to the list. Exception: Ignores FALLBACK_FULLNAME, which is picked
 // up in ScanEfiFiles(). Sorts the entries within the loader directory so that
@@ -3427,7 +3551,8 @@ static
 BOOLEAN ScanLoaderDir (
     IN REFIT_VOLUME    *Volume,
     IN CHAR16          *Path,
-    IN CHAR16          *Pattern
+    IN CHAR16          *Pattern,
+    IN OUT BOOLEAN     *FlagLoad
 ) {
     #if REFIT_DEBUG > 0
     BOOLEAN             FoundFlag;
@@ -3473,12 +3598,6 @@ BOOLEAN ScanLoaderDir (
     LOG_SEP(L"X");
     LOG_INCREMENT();
     BREAD_CRUMB(L"%a:  1 - START", __func__);
-
-    ALT_LOG(
-        1, LOG_LINE_NORMAL,
-        L"Scan for '%s' on Volume '%s' ... Location:- '%s'",
-        Pattern, Volume->VolName, Path
-    );
     #endif
 
     InSelfPath = MyStriCmp (Path, SelfDirPath);
@@ -3495,6 +3614,14 @@ BOOLEAN ScanLoaderDir (
 
         return FALSE;
     }
+
+    #if REFIT_DEBUG > 0
+    ALT_LOG(
+        1, LOG_LINE_NORMAL,
+        L"Scan for '%s' Files in Location:- '%s'",
+        Pattern, Path
+    );
+    #endif
 
     FallbackDuplicate = FALSE;
     LoaderList = NULL;
@@ -3528,7 +3655,9 @@ BOOLEAN ScanLoaderDir (
             //BREAD_CRUMB(L"%a:  4a 1a 4", __func__);
             if (!Volume->AllowSymlinks) {
                 //BREAD_CRUMB(L"%a:  4a 1a 4a 1", __func__);
-                if (IsSymbolicLink (Volume, FullName, DirEntry)) {
+                if (IsSymbolicLink (
+                    Volume, FullName, DirEntry
+                )) {
                     BREAD_CRUMB(L"%a:  4a 1a 5a 1a 1 - Skip Symlink", __func__);
                     // Skip This Entry
                     break;
@@ -3627,7 +3756,9 @@ BOOLEAN ScanLoaderDir (
             );
 
             //BREAD_CRUMB(L"%a:  4a 1a 11", __func__);
-            if (DuplicatesFallback (Volume, FullName)) {
+            if (DuplicatesFallback (
+                Volume, FullName
+            )) {
                 //BREAD_CRUMB(L"%a:  4a 1a 8a 11a 1", __func__);
                 FallbackDuplicate = TRUE;
             }
@@ -3676,6 +3807,7 @@ BOOLEAN ScanLoaderDir (
         #endif
     }
     else {
+        *FlagLoad   =       TRUE;
         IsLinux     =      FALSE;
         NewLoader   = LoaderList;
         FirstKernel =       NULL;
@@ -3738,7 +3870,7 @@ BOOLEAN ScanLoaderDir (
             GetMenuEntryReturn (
                 &FirstKernel->me.SubScreen
             );
-            //BREAD_CRUMB(L"%a:  5a 2a 2", __func__);
+            BREAD_CRUMB(L"%a:  5a 2a 3", __func__);
         }
 
         BREAD_CRUMB(L"%a:  5a 3", __func__);
@@ -3800,7 +3932,7 @@ BOOLEAN ScanLoaderDir (
 // of the boot server and the name of the boot file it delivers.
 static
 CHAR16 * RuniPXEDiscover (
-    EFI_HANDLE Volume
+    EFI_HANDLE                 Volume
 ) {
     EFI_STATUS                 Status;
     EFI_DEVICE_PATH_PROTOCOL  *FilePath;
@@ -3846,11 +3978,15 @@ VOID ScanNetboot (VOID) {
     ALT_LOG(1, LOG_THREE_STAR_SEP, L"Netboot (IPXE) Options");
     #endif
 
-    if (FileExists    (SelfVolume->RootDir, IPXE_NAME)          &&
-        FileExists    (SelfVolume->RootDir, IPXE_DISCOVER_NAME) &&
-        IsValidLoader (SelfVolume->RootDir, IPXE_DISCOVER_NAME) &&
-        IsValidLoader (SelfVolume->RootDir, IPXE_NAME)
-    ) {
+    if (FileExists (
+        SelfVolume->RootDir, IPXE_NAME
+    ) && IsValidLoader (
+        SelfVolume->RootDir, IPXE_NAME
+    ) && FileExists (
+        SelfVolume->RootDir, IPXE_DISCOVER_NAME
+    ) && IsValidLoader (
+        SelfVolume->RootDir, IPXE_DISCOVER_NAME
+    )) {
         Location = RuniPXEDiscover (
             SelfVolume->DeviceHandle
         );
@@ -3899,15 +4035,15 @@ BOOLEAN ScanMacOsLoader (
     REFIT_VOLUME *Volume,
     CHAR16       *FullFileName
 ) {
-    UINTN     i;
-    CHAR16   *NameOS;
-    CHAR16   *VolName;
-    CHAR16   *PathName;
-    CHAR16   *FileName;
-    BOOLEAN   InstallerMac;
-    BOOLEAN   AddThisEntry;
-    BOOLEAN   CheckFallback;
-    BOOLEAN   GotRefindPlus;
+    UINTN         i;
+    CHAR16       *NameOS;
+    CHAR16       *VolName;
+    CHAR16       *PathName;
+    CHAR16       *FileName;
+    BOOLEAN       InstallerMac;
+    BOOLEAN       AddThisEntry;
+    BOOLEAN       CheckFallback;
+    BOOLEAN       GotRefindPlus;
 
 
     GotRefindPlus =  InstallerMac = FALSE;
@@ -3919,17 +4055,21 @@ BOOLEAN ScanMacOsLoader (
         &VolName, &PathName,
         &FileName
     );
-    if (FileExists (Volume->RootDir, FullFileName) &&
-        !FilenameIn (
-            Volume, PathName,
-            L"boot.efi", GlobalConfig.DontScanFiles
-        )
-    ) {
-        if (FileExists (Volume->RootDir, L"EFI\\refind\\config.conf")     ||
-            FileExists (Volume->RootDir, L"EFI\\refind\\refind.conf")     ||
-            FileExists (Volume->RootDir, L"EFI\\RefindPlus\\config.conf") ||
-            FileExists (Volume->RootDir, L"EFI\\RefindPlus\\refind.conf")
-        ) {
+    if (FileExists (
+        Volume->RootDir, FullFileName
+    ) && !FilenameIn (
+        Volume, PathName,
+        L"boot.efi", GlobalConfig.DontScanFiles
+    )) {
+        if (FileExists (
+            Volume->RootDir, L"EFI\\refind\\config.conf"
+        ) || FileExists (
+            Volume->RootDir, L"EFI\\refind\\refind.conf"
+        ) || FileExists (
+            Volume->RootDir, L"EFI\\RefindPlus\\config.conf"
+        ) || FileExists (
+            Volume->RootDir, L"EFI\\RefindPlus\\refind.conf"
+        )) {
             GotRefindPlus = TRUE;
         }
         else {
@@ -3957,13 +4097,16 @@ BOOLEAN ScanMacOsLoader (
                     : L"Instance: Mac OS";
 
             DisplayLoader = TRUE;
+            GotLoader = TRUE;
             AddLoaderEntry (
                 FullFileName, NameOS,
                 Volume, TRUE, FALSE
             );
         }
 
-        if (DuplicatesFallback (Volume, FullFileName)) {
+        if (DuplicatesFallback (
+            Volume, FullFileName
+        )) {
             CheckFallback = FALSE;
         }
     }
@@ -3977,19 +4120,21 @@ BOOLEAN ScanMacOsLoader (
 
 static
 VOID ScanEfiFiles (
-    REFIT_VOLUME *Volume
+    REFIT_VOLUME           *Volume
 ) {
     EFI_STATUS              Status;
     UINTN                   i;
     UINTN                   Length;
     CHAR16                 *Temp;
     CHAR16                 *TmpMsg;
+    CHAR16                 *VolTag;        // Do *NOT* Free
     CHAR16                 *VolName;
     CHAR16                 *FileName;
     CHAR16                 *SelfPath;
     CHAR16                 *Directory;
     CHAR16                 *VentoyName;
-    BOOLEAN                 ScanFallbackLoader;
+    CHAR16                 *ScanTargets;
+    BOOLEAN                 ScanFallback;
     BOOLEAN                 FoundBRBackup;
     BOOLEAN                 FoundVentoy;
     BOOLEAN                 CheckIter;
@@ -4004,12 +4149,13 @@ VOID ScanEfiFiles (
     //LOG_INCREMENT();
     //BREAD_CRUMB(L"%a:  1 - START", __func__);
 
-    // DA-TAG: Do not free 'VolName' until after 'while (ScanFallbackLoader)'
-    VolName = (
+    VolTag = (
         Volume->VolName != NULL
     ) ? Volume->VolName : L"** No Name **";
 
-    if (MyStriCmp (VolName, L"Whole Disk Volume")) {
+    if (MyStriCmp (
+        VolTag, L"Whole Disk Volume"
+    )) {
         // Early Return
         return;
     }
@@ -4022,10 +4168,13 @@ VOID ScanEfiFiles (
         );
         if (VentoyName == NULL) break;
 
-        if (MyStrBegins (VentoyName, VolName)        ||
-            MyStrBegins (VentoyName, Volume->FsName) ||
-            MyStrBegins (VentoyName, Volume->PartName)
-        ) {
+        if (MyStrBegins (
+            VentoyName, VolTag
+        ) || MyStrBegins (
+            VentoyName, Volume->FsName
+        ) || MyStrBegins (
+            VentoyName, Volume->PartName
+        )) {
             FoundVentoy = TRUE;
         }
         MY_FREE_POOL(VentoyName);
@@ -4033,7 +4182,9 @@ VOID ScanEfiFiles (
 
     // Skip Volumes in 'DontScanVolumes' List
     // Unless this is a 'Ventoy Volume'
-    if (!VolumeScanAllowed (Volume, TRUE, FALSE)) {
+    if (!VolumeScanAllowed (
+        Volume, TRUE, FALSE
+    )) {
         //BREAD_CRUMB(L"%a:  1a 1", __func__);
         if (!FoundVentoy) {
             //BREAD_CRUMB(L"%a:  1a 2a 1 - END:- VOID ... Exit on 'DontScan' Volume", __func__);
@@ -4045,7 +4196,8 @@ VOID ScanEfiFiles (
         }
     }
 
-    ScanFallbackLoader = TRUE;
+    ScanFallback = TRUE;
+    GotLoader = FALSE;
     if (FoundVentoy) {
         //BREAD_CRUMB(L"%a:  1a - GOTO 'VentoyJump'", __func__);
         goto VentoyJump;
@@ -4055,7 +4207,7 @@ VOID ScanEfiFiles (
     if (Volume->FSType == FS_TYPE_NTFS) {
         //BREAD_CRUMB(L"%a:  2a 1", __func__);
         if (AppleFirmware &&
-            MyStrStr (VolName, L"BOOTCAMP")
+            MyStrStr (VolTag, L"BOOTCAMP")
         ) {
             //BREAD_CRUMB(L"%a:  2a 1a 1 - END:- VOID ... Exit on Windows BootCamp Volume", __func__);
             //LOG_DECREMENT();
@@ -4128,7 +4280,7 @@ VOID ScanEfiFiles (
     #if REFIT_DEBUG > 0
     ALT_LOG(1, LOG_LINE_THIN_SEP,
         L"Handle uEFI Loaders on Volume:- '%s'",
-        VolName
+        VolTag
     );
     #endif
 
@@ -4160,13 +4312,16 @@ VOID ScanEfiFiles (
         FileName = StrDuplicate (MACOSX_LOADER_PATH);
 
         //BREAD_CRUMB(L"%a:  6a 2", __func__);
-        ScanFallbackLoader &= ScanMacOsLoader (
+        ScanFallback &= ScanMacOsLoader (
             Volume, FileName
         );
         MY_FREE_POOL(FileName);
 
         //BREAD_CRUMB(L"%a:  6a 3", __func__);
-        DirIterOpen (Volume->RootDir, L"\\", &EfiDirIter);
+        DirIterOpen (
+            Volume->RootDir,
+            L"\\", &EfiDirIter
+        );
 
         //BREAD_CRUMB(L"%a:  6a 4", __func__);
         while (1) {
@@ -4179,7 +4334,9 @@ VOID ScanEfiFiles (
 
             //LOG_SEP(L"X");
             //BREAD_CRUMB(L"%a:  6a 4a 1 - WHILE LOOP:- START", __func__);
-            if (IsGuid (EfiDirEntry->FileName)) {
+            if (IsGuid (
+                EfiDirEntry->FileName
+            )) {
                 //BREAD_CRUMB(L"%a:  6a 4a 1a 1", __func__);
                 FileName = PoolPrint (
                     L"%s\\%s",
@@ -4188,7 +4345,7 @@ VOID ScanEfiFiles (
                 );
 
                 //BREAD_CRUMB(L"%a:  6a 4a 1a 2", __func__);
-                ScanFallbackLoader &= ScanMacOsLoader (
+                ScanFallback &= ScanMacOsLoader (
                     Volume, FileName
                 );
 
@@ -4203,7 +4360,9 @@ VOID ScanEfiFiles (
                 //BREAD_CRUMB(L"%a:  6a 4a 1a 4", __func__);
                 if (Volume->FSType != FS_TYPE_APFS) {
                     //BREAD_CRUMB(L"%a:  6a 4a 1a 4a 1", __func__);
-                    if (!IsStriStr (GlobalConfig.MacOSRecoveryFiles, FileName)) {
+                    if (!IsStriStr (
+                        GlobalConfig.MacOSRecoveryFiles, FileName
+                    )) {
                         //BREAD_CRUMB(L"%a:  6a 4a 1a 4a 1a 1", __func__);
                         MergeUniqueStrings (
                             &GlobalConfig.MacOSRecoveryFiles, FileName, L','
@@ -4232,23 +4391,26 @@ VOID ScanEfiFiles (
         );
 
         //BREAD_CRUMB(L"%a:  6a 7", __func__);
-        if (FileExists (Volume->RootDir, FileName) &&
-            !FilenameIn (
-                Volume, MACOSX_LOADER_DIR,
-                L"xom.efi", GlobalConfig.DontScanFiles
-            )
-        ) {
+        if (FileExists (
+            Volume->RootDir, FileName
+        ) && !FilenameIn (
+            Volume, MACOSX_LOADER_DIR,
+            L"xom.efi", GlobalConfig.DontScanFiles
+        )) {
             //BREAD_CRUMB(L"%a:  6a 7a 1", __func__);
             DisplayLoader = TRUE;
+            GotLoader = TRUE;
             AddLoaderEntry (
                 FileName, L"Instance: Windows XP (XoM)",
                 Volume, TRUE, FALSE
             );
 
             //BREAD_CRUMB(L"%a:  6a 7a 2", __func__);
-            if (DuplicatesFallback (Volume, FileName)) {
+            if (DuplicatesFallback (
+                Volume, FileName
+            )) {
                 //BREAD_CRUMB(L"%a:  6a 7a 2a 1", __func__);
-                ScanFallbackLoader = FALSE;
+                ScanFallback = FALSE;
             }
             //BREAD_CRUMB(L"%a:  6a 7a 3", __func__);
         }
@@ -4259,7 +4421,9 @@ VOID ScanEfiFiles (
 
     //BREAD_CRUMB(L"%a:  7", __func__);
     // Check for Microsoft boot loader/menu
-    if (ShouldScan (Volume, L"EFI\\Microsoft\\Boot")) {
+    if (ShouldScan (
+        Volume, L"EFI\\Microsoft\\Boot"
+    )) {
         FoundBRBackup = FALSE;
 
         //BREAD_CRUMB(L"%a:  7a 1", __func__);
@@ -4268,14 +4432,15 @@ VOID ScanEfiFiles (
         );
 
         //BREAD_CRUMB(L"%a:  7a 2", __func__);
-        if (FileExists (Volume->RootDir, FileName) &&
-            !FilenameIn (
-                Volume, L"EFI\\Microsoft\\Boot",
-                L"bkpbootmgfw.efi", GlobalConfig.DontScanFiles
-            )
-        ) {
+        if (FileExists (
+            Volume->RootDir, FileName
+        ) && !FilenameIn (
+            Volume, L"EFI\\Microsoft\\Boot",
+            L"bkpbootmgfw.efi", GlobalConfig.DontScanFiles
+        )) {
             //BREAD_CRUMB(L"%a:  7a 2a 1", __func__);
             FoundBRBackup = DisplayLoader = TRUE;
+            GotLoader = TRUE;
 
             // Add Repair Backup
             AddLoaderEntry (
@@ -4284,9 +4449,11 @@ VOID ScanEfiFiles (
             );
 
             //BREAD_CRUMB(L"%a:  7a 2a 2", __func__);
-            if (DuplicatesFallback (Volume, FileName)) {
+            if (DuplicatesFallback (
+                Volume, FileName
+            )) {
                 //BREAD_CRUMB(L"%a:  7a 2a 2a 1", __func__);
-                ScanFallbackLoader = FALSE;
+                ScanFallback = FALSE;
             }
             //BREAD_CRUMB(L"%a:  7a 2a 3", __func__);
         }
@@ -4296,13 +4463,14 @@ VOID ScanEfiFiles (
         FileName = StrDuplicate (
             L"EFI\\Microsoft\\Boot\\bootmgfw.efi"
         );
-        if (FileExists (Volume->RootDir, FileName) &&
-            !FilenameIn (
-                Volume, L"EFI\\Microsoft\\Boot",
-                L"bootmgfw.efi", GlobalConfig.DontScanFiles
-            )
-        ) {
+        if (FileExists (
+            Volume->RootDir, FileName
+        ) && !FilenameIn (
+            Volume, L"EFI\\Microsoft\\Boot",
+            L"bootmgfw.efi", GlobalConfig.DontScanFiles
+        )) {
             DisplayLoader = TRUE;
+            GotLoader = TRUE;
             TmpMsg = (FoundBRBackup)
                 ? L"Instance: Windows (UEFI) | Possibly GRUB"
                 : L"Instance: Windows (UEFI)";
@@ -4311,8 +4479,10 @@ VOID ScanEfiFiles (
                 Volume, TRUE, FALSE
             );
 
-            if (DuplicatesFallback (Volume, FileName)) {
-                ScanFallbackLoader = FALSE;
+            if (DuplicatesFallback (
+                Volume, FileName
+            )) {
+                ScanFallback = FALSE;
             }
         }
         MY_FREE_POOL(FileName);
@@ -4322,20 +4492,30 @@ VOID ScanEfiFiles (
 
     //BREAD_CRUMB(L"%a:  8", __func__);
     // Scan the root directory for EFI executables
-    if (ScanLoaderDir (Volume, L"\\", LoaderMatchPatterns)) {
+    if (!GotLoader) {
         //BREAD_CRUMB(L"%a:  8a 1", __func__);
-        ScanFallbackLoader = FALSE;
+        if (ScanLoaderDir (
+            Volume, L"\\",
+            LoaderMatchPatterns, &GotLoader
+        )) {
+            //BREAD_CRUMB(L"%a:  8a 1a 1", __func__);
+            ScanFallback = FALSE;
+        }
+        //BREAD_CRUMB(L"%a:  8a 2", __func__);
     }
 
-    // Scan for Unified Kernel Images as per 'Type 2' BLS Setups
+    // Scan Subdirectories of the 'EFI' Directory
     //BREAD_CRUMB(L"%a:  9", __func__);
-    DirIterOpen (Volume->RootDir, BLS2_PATH, &EfiDirIter);
+    DirIterOpen (
+        Volume->RootDir,
+        L"EFI", &EfiDirIter
+    );
 
     //BREAD_CRUMB(L"%a:  10", __func__);
     while (1) {
         //BREAD_CRUMB(L"%a:  10a 0 - Run DirIterNext", __func__);
         CheckIter = DirIterNext (
-            &EfiDirIter, FILTER_FILE,
+            &EfiDirIter, FILTER_DIRS,
             NULL, &EfiDirEntry
         );
         if (!CheckIter) break;
@@ -4344,42 +4524,30 @@ VOID ScanEfiFiles (
         //BREAD_CRUMB(L"%a:  10a 1 - WHILE LOOP:- START", __func__);
         do {
             //BREAD_CRUMB(L"%a:  10a 1a 1", __func__);
+            if (EfiDirEntry->FileName[0] == '.'              ||
+                MyStriCmp  (EfiDirEntry->FileName, L"Tools") ||
+                MyStriCmp  (EfiDirEntry->FileName, L"Linux") ||
+                MyStriCmp  (EfiDirEntry->FileName, L"Boot" )
+            ) {
+                //BREAD_CRUMB(L"%a:  10a 1a 1a 1", __func__);
+                // Skip ... Not boot loader or scanned later
+                // EFI/BOOT handled as "Also Scan" location
+                break;
+            }
+
+            //BREAD_CRUMB(L"%a:  10a 1a 2", __func__);
             FileName = PoolPrint (
-                L"%s\\%s", BLS2_PATH,
+                L"EFI\\%s",
                 EfiDirEntry->FileName
             );
 
-            //BREAD_CRUMB(L"%a:  10a 1a 2", __func__);
-            ShowEntry = TRUE;
-            if (!MyStrEnds (L".efi", EfiDirEntry->FileName)) {
-                //BREAD_CRUMB(L"%a:  10a 1a 2a 1", __func__);
-                if (!MyStrEnds (L".efi.signed", EfiDirEntry->FileName)) {
-                    //BREAD_CRUMB(L"%a:  10a 1a 2a 1a 1", __func__);
-                    // Skip ... Not Valid EFI File
-                    ShowEntry = FALSE;
-                }
-                //BREAD_CRUMB(L"%a:  10a 1a 2a 2", __func__);
-            }
-            else {
-                //BREAD_CRUMB(L"%a:  10a 1a 2b 1", __func__);
-                if (HasSignedCounterpart (Volume, FileName)) {
-                    //BREAD_CRUMB(L"%a:  10a 1a 2b 1a 1", __func__);
-                    // TRUE == "SameName" + ".efi.signed" file present
-                    ShowEntry = FALSE;
-                }
-                //BREAD_CRUMB(L"%a:  10a 1a 2b 2", __func__);
-            }
-
             //BREAD_CRUMB(L"%a:  10a 1a 3", __func__);
-            if (ShowEntry) {
+            if (ScanLoaderDir (
+                Volume, FileName,
+                LoaderMatchPatterns, &GotLoader
+            )) {
                 //BREAD_CRUMB(L"%a:  10a 1a 3a 1", __func__);
-                ScanFallbackLoader = FALSE;
-                DisplayLoader = TRUE;
-                AddLoaderEntry (
-                    FileName, NULL,
-                    Volume, TRUE, TRUE
-                );
-                //BREAD_CRUMB(L"%a:  10a 1a 3a 2", __func__);
+                ScanFallback = FALSE;
             }
             MY_FREE_POOL(FileName);
             //BREAD_CRUMB(L"%a:  10a 1a 4", __func__);
@@ -4392,170 +4560,250 @@ VOID ScanEfiFiles (
         //LOG_SEP(L"X");
     } // while {Infinite}
 
-    // Scan Subdirectories of the 'EFI' Directory
-    // Exclude Already Scanned 'BLS2_PATH' Folder
     //BREAD_CRUMB(L"%a:  11", __func__);
-    DirIterOpen (Volume->RootDir, L"EFI", &EfiDirIter);
-
-    //BREAD_CRUMB(L"%a:  12", __func__);
-    while (1) {
-        //BREAD_CRUMB(L"%a:  12a 0 - Run DirIterNext", __func__);
-        CheckIter = DirIterNext (
-            &EfiDirIter, FILTER_DIRS,
-            NULL, &EfiDirEntry
-        );
-        if (!CheckIter) break;
-
-        //LOG_SEP(L"X");
-        //BREAD_CRUMB(L"%a:  12a 1 - WHILE LOOP:- START", __func__);
-        do {
-            //BREAD_CRUMB(L"%a:  12a 1a 1", __func__);
-            if (EfiDirEntry->FileName[0] == '.'              ||
-                MyStriCmp  (EfiDirEntry->FileName, L"tools") ||
-                MyStriCmp  (EfiDirEntry->FileName, L"Linux")
-            ) {
-                //BREAD_CRUMB(L"%a:  12a 1a 1a 1", __func__);
-                // Skip ... Not boot loader or scanned later
-                break;
-            }
-
-            //BREAD_CRUMB(L"%a:  12a 1a 2", __func__);
-            if (!VetExtension (EfiDirEntry->FileName)) {
-                //BREAD_CRUMB(L"%a:  12a 1a 2a 1", __func__);
-                // Skip ... Not boot loader or scanned later
-                break;
-            }
-
-            //BREAD_CRUMB(L"%a:  12a 1a 3", __func__);
-            FileName = PoolPrint (
-                L"EFI\\%s",
-                EfiDirEntry->FileName
-            );
-
-            //BREAD_CRUMB(L"%a:  12a 1a 4", __func__);
-            if (ScanLoaderDir (Volume, FileName, LoaderMatchPatterns)) {
-                //BREAD_CRUMB(L"%a:  12a 1a 4a 1", __func__);
-                ScanFallbackLoader = FALSE;
-            }
-            MY_FREE_POOL(FileName);
-            //BREAD_CRUMB(L"%a:  12a 1a 5", __func__);
-        } while (0); // This 'loop' only runs once
-
-        //BREAD_CRUMB(L"%a:  12a 2", __func__);
-        MY_FREE_POOL(EfiDirEntry);
-
-        //BREAD_CRUMB(L"%a:  12a 3 - WHILE LOOP:- END", __func__);
-        //LOG_SEP(L"X");
-    } // while {Infinite}
-
-    //BREAD_CRUMB(L"%a:  13", __func__);
-    Status = DirIterClose (
-        &EfiDirIter
-    );
+    Status = DirIterClose (&EfiDirIter);
 
     //BREAD_CRUMB(L"%a:  14", __func__);
     if (EFI_ERROR(Status)       &&
         Status != EFI_NOT_FOUND &&
         Status != EFI_INVALID_PARAMETER
     ) {
-        //BREAD_CRUMB(L"%a:  14a 1", __func__);
+        //BREAD_CRUMB(L"%a:  12a 1", __func__);
         Temp = PoolPrint (
             L"While Scanning the EFI System Partition on '%s'",
-            VolName
+            VolTag
         );
-        //BREAD_CRUMB(L"%a:  14a 2", __func__);
+        //BREAD_CRUMB(L"%a:  12a 2", __func__);
         CheckError (Status, Temp);
         MY_FREE_POOL(Temp);
-        //BREAD_CRUMB(L"%a:  14a 3", __func__);
+        //BREAD_CRUMB(L"%a:  12a 3", __func__);
     }
 
+    // Scan for Unified Kernel Images as per BLS 'Type 2' Setups
+    //BREAD_CRUMB(L"%a:  13", __func__);
+    DirIterOpen (
+        Volume->RootDir,
+        BLS2_PATH, &EfiDirIter
+    );
+
+    //BREAD_CRUMB(L"%a:  14", __func__);
+    while (1) {
+        //BREAD_CRUMB(L"%a:  14a 0 - Run DirIterNext", __func__);
+        CheckIter = DirIterNext (
+            &EfiDirIter, FILTER_FILE,
+            NULL, &EfiDirEntry
+        );
+        if (!CheckIter) break;
+
+        //LOG_SEP(L"X");
+        //BREAD_CRUMB(L"%a:  14a 1 - WHILE LOOP:- START", __func__);
+        do {
+            //BREAD_CRUMB(L"%a:  14a 1a 1", __func__);
+            FileName = PoolPrint (
+                L"%s\\%s", BLS2_PATH,
+                EfiDirEntry->FileName
+            );
+
+            //BREAD_CRUMB(L"%a:  14a 1a 2", __func__);
+            ShowEntry = TRUE;
+            if (!MyStrEnds (
+                L".efi", EfiDirEntry->FileName
+            )) {
+                //BREAD_CRUMB(L"%a:  14a 1a 2a 1", __func__);
+                if (!MyStrEnds (
+                    L".efi.signed", EfiDirEntry->FileName
+                )) {
+                    //BREAD_CRUMB(L"%a:  14a 1a 2a 1a 1", __func__);
+                    // Skip ... Not Valid EFI File
+                    ShowEntry = FALSE;
+                }
+                //BREAD_CRUMB(L"%a:  14a 1a 2a 2", __func__);
+            }
+            else {
+                //BREAD_CRUMB(L"%a:  14a 1a 2b 1", __func__);
+                if (HasSignedCounterpart (
+                    Volume, FileName
+                )) {
+                    //BREAD_CRUMB(L"%a:  14a 1a 2b 1a 1", __func__);
+                    // TRUE == "SameName" + ".efi.signed" file present
+                    ShowEntry = FALSE;
+                }
+                //BREAD_CRUMB(L"%a:  14a 1a 2b 2", __func__);
+            }
+
+            //BREAD_CRUMB(L"%a:  14a 1a 3", __func__);
+            if (ShowEntry) {
+                //BREAD_CRUMB(L"%a:  14a 1a 3a 1", __func__);
+                ScanFallback = FALSE;
+                DisplayLoader = TRUE;
+                GotLoader = TRUE;
+                AddLoaderEntry (
+                    FileName, NULL,
+                    Volume, TRUE, TRUE
+                );
+                //BREAD_CRUMB(L"%a:  14a 1a 3a 2", __func__);
+            }
+            MY_FREE_POOL(FileName);
+            //BREAD_CRUMB(L"%a:  14a 1a 4", __func__);
+        } while (0); // This 'loop' only runs once
+
+        //BREAD_CRUMB(L"%a:  14a 2", __func__);
+        MY_FREE_POOL(EfiDirEntry);
+
+        //BREAD_CRUMB(L"%a:  14a 3 - WHILE LOOP:- END", __func__);
+        //LOG_SEP(L"X");
+    } // while {Infinite}
+
     //BREAD_CRUMB(L"%a:  15", __func__);
-    // Do not scan fallback loader if on the same volume and a duplicate of RefindPlus.
-    if (ScanFallbackLoader) {
-        //BREAD_CRUMB(L"%a:  15a 1", __func__);
+    Status = DirIterClose (&EfiDirIter);
+
+    //BREAD_CRUMB(L"%a:  16", __func__);
+    if (EFI_ERROR(Status)       &&
+        Status != EFI_NOT_FOUND &&
+        Status != EFI_INVALID_PARAMETER
+    ) {
+        //BREAD_CRUMB(L"%a:  16a 1", __func__);
+        Temp = PoolPrint (
+            L"While Scanning for 'Type 2' BLS Setups on '%s'",
+            VolTag
+        );
+        //BREAD_CRUMB(L"%a:  16a 2", __func__);
+        CheckError (Status, Temp);
+        MY_FREE_POOL(Temp);
+        //BREAD_CRUMB(L"%a:  16a 3", __func__);
+    }
+
+    //BREAD_CRUMB(L"%a:  16", __func__);
+    // Do not scan fallback if duplicate of RefindPlus on same volume.
+    if (ScanFallback) {
+        //BREAD_CRUMB(L"%a:  16a 1", __func__);
         SelfPath = DevicePathToStr (
             SelfLoadedImage->FilePath
         );
 
-        //BREAD_CRUMB(L"%a:  15a 2", __func__);
+        //BREAD_CRUMB(L"%a:  16a 2", __func__);
         CleanUpPathNameSlashes (SelfPath);
 
-        //BREAD_CRUMB(L"%a:  15a 3", __func__);
-        if (DuplicatesFallback (Volume, SelfPath) &&
-            Volume->DeviceHandle == SelfLoadedImage->DeviceHandle
-
+        //BREAD_CRUMB(L"%a:  16a 3", __func__);
+        if (Volume->DeviceHandle == SelfLoadedImage->DeviceHandle &&
+            DuplicatesFallback (Volume, SelfPath)
         ) {
-            //BREAD_CRUMB(L"%a:  15a 3a 1", __func__);
-            ScanFallbackLoader = FALSE;
+            //BREAD_CRUMB(L"%a:  16a 3a 1", __func__);
+            ScanFallback = FALSE;
         }
         MY_FREE_POOL(SelfPath);
-        //BREAD_CRUMB(L"%a:  15a 4", __func__);
+        //BREAD_CRUMB(L"%a:  16a 4", __func__);
     }
 
-    //BREAD_CRUMB(L"%a:  16", __func__);
-    // Scan user-specified (or additional default) directories.
+    //BREAD_CRUMB(L"%a:  17", __func__);
+
+    //BREAD_CRUMB(L"%a:  18", __func__);
+    if (GotLoader) {
+        //BREAD_CRUMB(L"%a:  18a 1", __func__);
+        ScanTargets = NULL;
+        ScanFallback = FALSE;
+    }
+    else {
+        //BREAD_CRUMB(L"%a:  18b 1", __func__);
+        if (WholeDiskCount > 1 && (
+            Volume->FSType == FS_TYPE_APFS ||
+            Volume->FSType == FS_TYPE_HFSPLUS
+        )) {
+            //BREAD_CRUMB(L"%a:  18b 1a 1", __func__);
+            ScanTargets = NULL;
+        }
+        else if (Volume->FSType != FS_TYPE_BTRFS) {
+            //BREAD_CRUMB(L"%a:  18b 1b 1", __func__);
+            ScanTargets = GlobalConfig.AlsoScan;
+        }
+        else {
+            //BREAD_CRUMB(L"%a:  18b 1c 1", __func__);
+            ScanTargets = StrDuplicate (
+                GlobalConfig.AlsoScan
+            );
+            MergeUniqueItems (
+                &ScanTargets,
+                BTRFS_LOCATIONS, L','
+            );
+            //BREAD_CRUMB(L"%a:  18b 1c 2", __func__);
+        }
+        //BREAD_CRUMB(L"%a:  18b 2", __func__);
+    }
+
+    //BREAD_CRUMB(L"%a:  19", __func__);
+    // Scan user-specified and/or extra default directories.
     i = 0;
-    VolName = NULL;
-    while (ScanFallbackLoader) {
+    while (!GotLoader || ScanFallback) {
         Directory = FindCommaDelimited (
-            GlobalConfig.AlsoScan, i++
+            ScanTargets, i++
         );
         if (Directory == NULL) break;
 
         //LOG_SEP(L"X");
-        //BREAD_CRUMB(L"%a:  16a 1 - WHILE LOOP:- START", __func__);
-        if (ShouldScan (Volume, Directory)) {
-            //BREAD_CRUMB(L"%a:  16a 1a 1", __func__);
+        //BREAD_CRUMB(L"%a:  19a 1 - WHILE LOOP:- START", __func__);
+        VolName = NULL;
+        if (ShouldScan (
+            Volume, Directory
+        )) {
+            //BREAD_CRUMB(L"%a:  19a 1a 1", __func__);
             SplitVolumeAndFilename (
                 &Directory,
                 &VolName
             );
 
-            //BREAD_CRUMB(L"%a:  16a 1a 2", __func__);
+            //BREAD_CRUMB(L"%a:  19a 1a 2", __func__);
             CleanUpPathNameSlashes (Directory);
 
-            //BREAD_CRUMB(L"%a:  16a 1a 3", __func__);
+            //BREAD_CRUMB(L"%a:  19a 1a 3", __func__);
             Length = StrLen (Directory);
-
-            //BREAD_CRUMB(L"%a:  16a 1a 4", __func__);
-            if (Length > 0 &&
-                ScanLoaderDir (
-                    Volume,
-                    Directory,
-                    LoaderMatchPatterns
-                )
-            ) {
-                //BREAD_CRUMB(L"%a:  16a 1a 4a 1", __func__);
-                ScanFallbackLoader = FALSE;
+            if (Length > 0) {
+                //BREAD_CRUMB(L"%a:  19a 1a 3a 1", __func__);
+                if (ScanLoaderDir (
+                    Volume, Directory,
+                    LoaderMatchPatterns, &GotLoader
+                )) {
+                    //BREAD_CRUMB(L"%a:  19a 1a 3a 1a 1", __func__);
+                    ScanFallback = FALSE;
+                }
+                //BREAD_CRUMB(L"%a:  19a 1a 3a 2", __func__);
             }
-            //BREAD_CRUMB(L"%a:  16a 1a 5", __func__);
+
+            //BREAD_CRUMB(L"%a:  19a 1a 4", __func__);
             MY_FREE_POOL(VolName);
         }
         MY_FREE_POOL(Directory);
 
-        //BREAD_CRUMB(L"%a:  16a 2 - WHILE LOOP:- END", __func__);
+        if (GotLoader) {
+            ScanFallback = FALSE;
+        }
+
+        //BREAD_CRUMB(L"%a:  19a 2 - WHILE LOOP:- END", __func__);
         //LOG_SEP(L"X");
     } // while
 
+    if (Volume->FSType == FS_TYPE_BTRFS) {
+        MY_FREE_POOL(ScanTargets);
+    }
+
 VentoyJump:
-    //BREAD_CRUMB(L"%a:  17", __func__);
+    //BREAD_CRUMB(L"%a:  20", __func__);
     // Create an entry for fallback loaders
-    if (ScanFallbackLoader                                    &&
+    if (ScanFallback                                          &&
         ShouldScan  (Volume, L"EFI\\BOOT")                    &&
         FileExists  (Volume->RootDir,      FALLBACK_FULLNAME) &&
         !FilenameIn (Volume, L"EFI\\BOOT", FALLBACK_BASENAME, GlobalConfig.DontScanFiles)
     ) {
-        //BREAD_CRUMB(L"%a:  17a 1", __func__);
+        //BREAD_CRUMB(L"%a:  20a 1", __func__);
         if (FoundVentoy) {
-            //BREAD_CRUMB(L"%a:  17a 1a 1", __func__);
+            //BREAD_CRUMB(L"%a:  20a 1a 1", __func__);
             TmpMsg = L"Instance: Ventoy";
         }
         else {
-            //BREAD_CRUMB(L"%a:  17a 1b 1", __func__);
+            //BREAD_CRUMB(L"%a:  20a 1b 1", __func__);
             TmpMsg = FALLBACK_BASENAME;
         }
 
-        //BREAD_CRUMB(L"%a:  17a 2", __func__);
+        //BREAD_CRUMB(L"%a:  20a 2", __func__);
         DisplayLoader = TRUE;
         Temp = StrDuplicate (
             FALLBACK_FULLNAME
@@ -4565,10 +4813,10 @@ VentoyJump:
             Volume, TRUE, FALSE
         );
         MY_FREE_POOL(Temp);
-        //BREAD_CRUMB(L"%a:  17a 2", __func__);
+        //BREAD_CRUMB(L"%a:  20a 2", __func__);
     }
 
-    //BREAD_CRUMB(L"%a:  18 - END:- VOID", __func__);
+    //BREAD_CRUMB(L"%a:  21 - END:- VOID", __func__);
     //LOG_DECREMENT();
     //LOG_SEP(L"X");
 } // static VOID ScanEfiFiles()
@@ -4690,7 +4938,7 @@ LOADER_ENTRY * AddToolEntry (
     IN CHAR16        ShortcutKey,
     IN BOOLEAN       UseGraphicsMode
 ) {
-    LOADER_ENTRY *Entry;
+    LOADER_ENTRY    *Entry;
 
 
     Entry = AllocateZeroPool (
@@ -4735,10 +4983,14 @@ BOOLEAN HidePreboot (
     BOOLEAN   FlagDontScan;
 
 
-    if (MyStriCmp (Type, L"DontScanDirs")) {
+    if (MyStriCmp (
+        Type, L"DontScanDirs"
+    )) {
         OurSkipList = GlobalConfig.DontScanDirs;
     }
-    else if (MyStriCmp (Type, L"DontScanFiles")) {
+    else if (
+        MyStriCmp (Type, L"DontScanFiles")
+    ) {
         OurSkipList = GlobalConfig.DontScanFiles;
     }
     else {  // L"DontScanVolumes"
@@ -4754,9 +5006,11 @@ BOOLEAN HidePreboot (
         );
         if (OurItem == NULL) break;
 
-        if (!MyStriCmp (OurItem, L"PreBoot") &&
-            !FindSubStr (OurItem, L"PreBoot:")
-        ) {
+        if (!MyStriCmp (
+            OurItem, L"PreBoot"
+        ) && !FindSubStr (
+            OurItem, L"PreBoot:"
+        )) {
             i++;
         }
         else {
@@ -4868,49 +5122,61 @@ BOOLEAN FindToolEx (
     // DA-TAG: 'me.Row' is used as an Instance ID for Entries.
     //         That is, a proxy and not the actual screen row.
     switch (TypeTag) {
-        case TAG_SHELL:
+        case TAG_SHELL: {
             MenuEntry->me.Row = ShellEntryItemsCount;
             AddListElement (
                 (VOID ***) &ShellEntryItems,
                 &ShellEntryItemsCount, MenuEntry
             );
+        }
+
         break;
-        case TAG_MEMTEST:
+        case TAG_MEMTEST: {
             MenuEntry->me.Row = MemTestEntryItemsCount;
             AddListElement (
                 (VOID ***) &MemTestEntryItems,
                 &MemTestEntryItemsCount, MenuEntry
             );
+        }
+
         break;
-        case TAG_GDISK:
+        case TAG_GDISK: {
             MenuEntry->me.Row = GDiskEntryItemsCount;
             AddListElement (
                 (VOID ***) &GDiskEntryItems,
                 &GDiskEntryItemsCount, MenuEntry
             );
+        }
+
         break;
-        case TAG_GPTSYNC:
+        case TAG_GPTSYNC: {
             MenuEntry->me.Row = GPTSyncEntryItemsCount;
             AddListElement (
                 (VOID ***) &GPTSyncEntryItems,
                 &GPTSyncEntryItemsCount, MenuEntry
             );
+        }
+
         break;
-        case TAG_FWUPDATE:
+        case TAG_FWUPDATE: {
             MenuEntry->me.Row = FwUpdateEntryItemsCount;
             AddListElement (
                 (VOID ***) &FwUpdateEntryItems,
                 &FwUpdateEntryItemsCount, MenuEntry
             );
+        }
+
         break;
-        case TAG_MOK:
+        case TAG_MOK: {
             MenuEntry->me.Row = MOKEntryItemsCount;
             AddListElement (
                 (VOID ***) &MOKEntryItems,
                 &MOKEntryItemsCount, MenuEntry
             );
+        }
+
         break;
-        default:
+        default: {
             AddToolEntry (
                 Volume,
                 StrDuplicate (PathName),
@@ -4918,12 +5184,13 @@ BOOLEAN FindToolEx (
                 BuiltinIcon (Icon), 0,
                 GlobalConfig.GraphicsFor & GRAPHICS_FOR_TOOLS
             );
+        }
     } // switch
 
     #if REFIT_DEBUG > 0
     if (TypeTag == TAG_BASE) {
         ToolStr = PoolPrint (
-            L"Added Tool:- '%-18s     :::     %s'",
+            L"Added Item:- '%-18s     :::     %s'",
             Description, PathName
         );
 
@@ -4984,8 +5251,12 @@ BOOLEAN FindTool (
         if (DirName == NULL) break;
 
         if (MemTestRun) {
-            if (MyStriCmp (Locations, MEMTEST_LOCATIONS)) {
-                if (MyStrBegins (SelfDirPath, DirName)) {
+            if (MyStriCmp (
+                Locations, MEMTEST_LOCATIONS
+            )) {
+                if (MyStrBegins (
+                    SelfDirPath, DirName
+                )) {
                     MY_FREE_POOL(DirName);
 
                     continue;
@@ -5017,7 +5288,9 @@ BOOLEAN FindTool (
             );
             if (FileName == NULL) break;
 
-            if (MyStriCmp (FileName, FALLBACK_BASENAME)) {
+            if (MyStriCmp (
+                FileName, FALLBACK_BASENAME
+            )) {
                 if (!MemTestRun ||
                     !IsStriStr (DirName, L"\\memtest")
                 ) {
@@ -5034,9 +5307,11 @@ BOOLEAN FindTool (
             );
 
             if (SelfVolOnly) {
-                if (!FileExists (SelfVolume->RootDir, DirName) ||
-                    !IsValidTool (SelfVolume, PathName)
-                ) {
+                if (!FileExists (
+                    SelfVolume->RootDir, DirName
+                ) || !IsValidTool (
+                    SelfVolume, PathName
+                )) {
                     MY_FREE_POOL(PathName);
                     MY_FREE_POOL(FileName);
 
@@ -5073,7 +5348,9 @@ BOOLEAN FindTool (
                         PrevFind = StrDuplicate (PathName);
                     }
                     else {
-                        if (IsListItem (PathName, PrevFind)) {
+                        if (IsListItem (
+                            PathName, PrevFind
+                        )) {
                             // No Free Here
                             continue;
                         }
@@ -5116,10 +5393,10 @@ BOOLEAN FindTool (
 // If Icon != NULL, uses the specified icon; otherwise
 //   tries to find one to match the label.
 VOID ScanFirmwareDefined (
-    IN UINTN     Row,
-    IN CHAR16   *MatchThis  OPTIONAL,
-    IN EG_IMAGE *Icon       OPTIONAL,
-    IN UINTN     TypeTag
+    IN UINTN         Row,
+    IN CHAR16       *MatchThis  OPTIONAL,
+    IN EG_IMAGE     *Icon       OPTIONAL,
+    IN UINTN         TypeTag
 ) {
     #if REFIT_DEBUG > 0
     EFI_STATUS       Status;
@@ -5194,11 +5471,9 @@ VOID ScanFirmwareDefined (
         ScanIt = FALSE;
 
         if (MatchThis == NULL) {
-            if (SkipThese == NULL ||
-                !IsListItemSubstringIn (
-                    ThisEntry->BootEntry.Label, SkipThese
-                )
-            ) {
+            if (SkipThese == NULL || !IsListItemSubstringIn (
+                ThisEntry->BootEntry.Label, SkipThese
+            )) {
                 ScanIt = TRUE;
             }
         }
@@ -5210,11 +5485,11 @@ VOID ScanFirmwareDefined (
                 );
                 if (OneItem == NULL) break;
 
-                if (IsStriStr (ThisEntry->BootEntry.Label, OneItem) &&
-                    !IsListItemSubstringIn (
-                        ThisEntry->BootEntry.Label, SkipThese
-                    )
-                ) {
+                if (IsStriStr (
+                    ThisEntry->BootEntry.Label, OneItem
+                ) && !IsListItemSubstringIn (
+                    ThisEntry->BootEntry.Label, SkipThese
+                )) {
                     ScanIt = TRUE;
                 }
 
@@ -5256,7 +5531,7 @@ VOID ScanFirmwareDefined (
 
 // Default volume badge icon based on disk kind
 EG_IMAGE * GetDiskBadge (
-    IN UINT8 DiskType
+    IN UINT8  DiskType
 ) {
     EG_IMAGE *Badge;
 
@@ -5288,22 +5563,24 @@ BOOLEAN IsValidTool (
     CHAR16       *PathName
 ) {
     #if REFIT_DEBUG > 0
-    BOOLEAN  CheckMute = FALSE;
+    BOOLEAN       CheckMute = FALSE;
     #endif
 
-    UINTN    i;
-    CHAR16  *DontVolName;
-    CHAR16  *TestVolName;
-    CHAR16  *TestPathName;
-    CHAR16  *TestFileName;
-    CHAR16  *DontPathName;
-    CHAR16  *DontFileName;
-    CHAR16  *DontScanThis;
-    CHAR16  *DontScanTools;
-    BOOLEAN  retval;
+    UINTN         i;
+    CHAR16       *DontVolName;
+    CHAR16       *TestVolName;
+    CHAR16       *TestPathName;
+    CHAR16       *TestFileName;
+    CHAR16       *DontPathName;
+    CHAR16       *DontFileName;
+    CHAR16       *DontScanThis;
+    CHAR16       *DontScanTools;
+    BOOLEAN       retval;
 
 
-    if (!FileExists (BaseVolume->RootDir, PathName)) {
+    if (!FileExists (
+        BaseVolume->RootDir, PathName
+    )) {
         // Early return ... File does not exist
         return FALSE;
     }
@@ -5335,7 +5612,9 @@ BOOLEAN IsValidTool (
         MY_MUTELOGGER_OFF;
         #endif
     }
-    else if (!MyStriCmp (gHiddenTools, L"NotSet")) {
+    else if (!MyStriCmp (
+        gHiddenTools, L"NotSet"
+    )) {
         DontScanTools = StrDuplicate (gHiddenTools);
     }
     else {
@@ -5380,15 +5659,19 @@ BOOLEAN IsValidTool (
             &DontPathName, &DontFileName
         );
 
-        if (MyStriCmp (TestFileName, DontFileName) &&
-            (
-                !DontPathName ||
-                MyStriCmp (TestPathName, DontPathName)
-            ) && (
-                !DontVolName  ||
-                VolumeMatchesDescription (BaseVolume, DontVolName)
+        if (MyStriCmp (
+            TestFileName, DontFileName
+        ) && (
+            !DontPathName ||
+            MyStriCmp (
+                TestPathName, DontPathName
             )
-        ) {
+        ) && (
+            !DontVolName  ||
+            VolumeMatchesDescription (
+                BaseVolume, DontVolName
+            )
+        )) {
             retval = FALSE;
         }
 
@@ -5486,7 +5769,9 @@ VOID ScanForBootloaders (VOID) {
 
         // Add hidden tags to two GlobalConfig.DontScan* variables.
         HiddenTags = ReadHiddenTags (L"HiddenTags");
-        if (HiddenTags != NULL && StrLen (HiddenTags) > 0) {
+        if (HiddenTags != NULL && StrLen (
+            HiddenTags
+        ) > 0) {
             #if REFIT_DEBUG > 0
             ALT_LOG(1, LOG_LINE_NORMAL,
                 L"Merge HiddenTags into 'Dont Scan Files':- '%s'",
@@ -5500,7 +5785,9 @@ VOID ScanForBootloaders (VOID) {
         MY_FREE_POOL(HiddenTags);
 
         HiddenLegacy = ReadHiddenTags (L"HiddenLegacy");
-        if (HiddenLegacy != NULL && StrLen (HiddenLegacy) > 0) {
+        if (HiddenLegacy != NULL && StrLen (
+            HiddenLegacy
+        ) > 0) {
             #if REFIT_DEBUG > 0
             ALT_LOG(1, LOG_LINE_NORMAL,
                 L"Merge HiddenLegacy into 'Dont Scan Volumes':- '%s'",
@@ -5575,7 +5862,7 @@ VOID ScanForBootloaders (VOID) {
     // Scan for loaders and tools, add them to the menu
     for (i = 0; i <= SetOptions; i++) {
         switch (GlobalConfig.ScanFor[i]) {
-            case 'm': case 'M':
+            case 'm': case 'M': {
                 #if REFIT_DEBUG > 0
                 if (LogNewLine) {
                     LOG_MSG("\n");
@@ -5591,8 +5878,9 @@ VOID ScanForBootloaders (VOID) {
 
                 ScanUserConfigured (GlobalConfig.ConfigFilename);
                 break;
+            }
 
-            case 'i': case 'I':
+            case 'i': case 'I': {
                 #if REFIT_DEBUG > 0
                 if (LogNewLine) {
                     LOG_MSG("\n");
@@ -5605,8 +5893,9 @@ VOID ScanForBootloaders (VOID) {
 
                 ScanInternal();
                 break;
+            }
 
-            case 'h': case 'H':
+            case 'h': case 'H': {
                 #if REFIT_DEBUG > 0
                 if (LogNewLine) {
                     LOG_MSG("\n");
@@ -5619,8 +5908,9 @@ VOID ScanForBootloaders (VOID) {
 
                 ScanLegacyInternal();
                 break;
+            }
 
-            case 'e': case 'E':
+            case 'e': case 'E': {
                 #if REFIT_DEBUG > 0
                 if (LogNewLine) {
                     LOG_MSG("\n");
@@ -5633,8 +5923,9 @@ VOID ScanForBootloaders (VOID) {
 
                 ScanExternal();
                 break;
+            }
 
-            case 'b': case 'B':
+            case 'b': case 'B': {
                 #if REFIT_DEBUG > 0
                 if (LogNewLine) {
                     LOG_MSG("\n");
@@ -5647,8 +5938,9 @@ VOID ScanForBootloaders (VOID) {
 
                 ScanLegacyExternal();
                 break;
+            }
 
-            case 'o': case 'O':
+            case 'o': case 'O': {
                 #if REFIT_DEBUG > 0
                 if (LogNewLine) {
                     LOG_MSG("\n");
@@ -5661,8 +5953,9 @@ VOID ScanForBootloaders (VOID) {
 
                 ScanOptical();
                 break;
+            }
 
-            case 'c': case 'C':
+            case 'c': case 'C': {
                 #if REFIT_DEBUG > 0
                 if (LogNewLine) {
                     LOG_MSG("\n");
@@ -5675,8 +5968,9 @@ VOID ScanForBootloaders (VOID) {
 
                 ScanLegacyDisc();
                 break;
+            }
 
-            case 'n': case 'N':
+            case 'n': case 'N': {
                 #if REFIT_DEBUG > 0
                 if (LogNewLine) {
                     LOG_MSG("\n");
@@ -5689,8 +5983,9 @@ VOID ScanForBootloaders (VOID) {
 
                 ScanNetboot();
                 break;
+            }
 
-            case 'f': case 'F':
+            case 'f': case 'F': {
                 #if REFIT_DEBUG > 0
                 if (LogNewLine) {
                     LOG_MSG("\n");
@@ -5703,6 +5998,7 @@ VOID ScanForBootloaders (VOID) {
 
                 ScanFirmwareDefined (0, NULL, NULL, TAG_BASE);
                 break;
+            }
         } // switch
     } // for
 
@@ -5941,13 +6237,13 @@ VOID ScanForBootloaders (VOID) {
 
 #if REFIT_DEBUG > 0
 VOID LogAddTool (
-    CHAR16           *ToolName
+    CHAR16 *ToolName
 ) {
-    CHAR16           *ToolStr;
+    CHAR16 *ToolStr;
 
 
     ToolStr = PoolPrint (
-        L"Added Tool:- '%s'",
+        L"Added Item:- '%s'",
         ToolName
     );
     ALT_LOG(1, LOG_THREE_STAR_END, L"%s", ToolStr);
@@ -5956,13 +6252,13 @@ VOID LogAddTool (
 } // VOID LogAddTool()
 
 VOID LogSkipTool (
-    CHAR16           *ToolName
+    CHAR16 *ToolName
 ) {
-    CHAR16           *ToolStr;
+    CHAR16 *ToolStr;
 
 
     ToolStr = PoolPrint (
-        L"Could *NOT* Load Tool:- '%s'",
+        L"Could *NOT* Load Item:- '%s'",
         ToolName
     );
     ALT_LOG(1, LOG_THREE_STAR_END, L"%s", ToolStr);

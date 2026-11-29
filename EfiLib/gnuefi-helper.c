@@ -23,7 +23,7 @@
 
 #include "gnuefi-helper.h"
 #include "DevicePathUtilities.h"
-#include "refit_call_wrapper.h"
+#include "../include/refit_call_wrapper.h"
 #include "LegacyBios.h"
 
 EFI_GUID gEfiLegacyBiosProtocolGuid = { 0xdb9a1e3d, 0x45cb, 0x4abb, \

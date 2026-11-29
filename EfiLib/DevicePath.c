@@ -12,10 +12,10 @@ THE PROGRAM IS DISTRIBUTED UNDER THE BSD LICENSE ON AN "AS IS" BASIS,
 WITHOUT WARRANTIES OR REPRESENTATIONS OF ANY KIND, EITHER EXPRESS OR IMPLIED.
 **/
 /**
- * Modified for RefindPlus
- * Copyright (c) 2021-2025 Dayo Akanji (sf.net/u/dakanji/profile)
- *
- * Modifications distributed under the preceding terms.
+** Modified for RefindPlus
+** Copyright (c) 2021-2026 Dayo Akanji (sf.net/u/dakanji/profile)
+**
+** Modifications distributed under the preceding terms.
 **/
 
 #include "Platform.h"
@@ -193,40 +193,13 @@ VOID DevPathVendor (
     Vendor = DevPath;
 
     switch (DevicePathType (&Vendor->Header)) {
-        case HARDWARE_DEVICE_PATH:  Type = L"Hw";   break;
-        case MESSAGING_DEVICE_PATH: Type = L"Msg";
-/*
-            if (CompareGuid (&Vendor->Guid, &gEfiPcAnsiGuid)) {
-                MyCatPrint (Str, L"VenPcAnsi()");
-                return;
-            }
-            else if (CompareGuid (&Vendor->Guid, &gEfiVT100Guid)) {
-                MyCatPrint (Str, L"VenVt100()");
-                return;
-            }
-            else if (CompareGuid (&Vendor->Guid, &gEfiVT100PlusGuid)) {
-                MyCatPrint (Str, L"VenVt100Plus()");
-                return;
-            }
-            else if (CompareGuid (&Vendor->Guid, &gEfiVTUTF8Guid)) {
-                MyCatPrint (Str, L"VenUft8()");
-                return;
-            }
-            else if (CompareGuid (&Vendor->Guid, &gEfiUartDevicePathGuid)) {
-                FlowControlMap = (((UART_FLOW_CONTROL_DEVICE_PATH *) Vendor)->FlowControlMap);
-
-                switch (FlowControlMap & 0x00000003) {
-                    case 0: MyCatPrint (Str, L"UartFlowCtrl(%s)", L"None");       break;
-                    case 1: MyCatPrint (Str, L"UartFlowCtrl(%s)", L"Hardware");   break;
-                    case 2: MyCatPrint (Str, L"UartFlowCtrl(%s)", L"XonXoff");    break;
-                    default:                                                      break;
-                } // switch
-
-                return;
-            }
-            else
-*/
-            if (CompareGuid (&Vendor->Guid, &gEfiSasDevicePathGuid)) {
+        case MEDIA_DEVICE_PATH:     Type = L"Media"; break;
+        case HARDWARE_DEVICE_PATH:  Type = L"Hw"   ; break;
+        case MESSAGING_DEVICE_PATH: Type = L"Msg"  ;
+            if (CompareGuid (
+                &Vendor->Guid,
+                &gEfiSasDevicePathGuid
+            )) {
                 MyCatPrint (
                     Str,
                     L"SAS(%lx,%lx,%x,",
@@ -235,16 +208,21 @@ VOID DevPathVendor (
                     (UINTN) ((SAS_DEVICE_PATH *) Vendor)->RelativeTargetPort
                 );
 
-                Info = (((SAS_DEVICE_PATH *) Vendor)->DeviceTopology);
+                Info = (
+                    ((SAS_DEVICE_PATH *) Vendor)->DeviceTopology
+                );
 
                 if ((Info & 0x0f) == 0) {
                     MyCatPrint (Str, L"NoTopology,0,0,0,");
                 }
-                else if (((Info & 0x0f) == 1) || ((Info & 0x0f) == 2)) {
+                else if (
+                    (Info & 0x0f) == 1 ||
+                    (Info & 0x0f) == 2
+                ) {
                     MyCatPrint (
                         Str,
                         L"%s,%s,%s,",
-                        ((Info & (0x1 << 4)) != 0) ? L"SATA" : L"SAS",
+                        ((Info & (0x1 << 4)) != 0) ? L"SATA"     : L"SAS",
                         ((Info & (0x1 << 5)) != 0) ? L"External" : L"Internal",
                         ((Info & (0x1 << 6)) != 0) ? L"Expanded" : L"Direct"
                     );
@@ -270,15 +248,17 @@ VOID DevPathVendor (
                 }
             }
 
-            break;
-
-        case MEDIA_DEVICE_PATH: Type = L"Media"; break;
-        default:                Type = L"?";     break;
+        break;
+        default: Type = L"?"; break;
     } // switch
 
     MyCatPrint (Str, L"Ven%s(%g", Type, &Vendor->Guid);
 
-    DataLength = DevicePathNodeLength (&Vendor->Header) - sizeof (VENDOR_DEVICE_PATH);
+    DataLength = DevicePathNodeLength (
+        &Vendor->Header
+    ) - sizeof (
+        VENDOR_DEVICE_PATH
+    );
 
     if (DataLength > 0) {
         MyCatPrint (Str, L",");
@@ -286,7 +266,9 @@ VOID DevPathVendor (
             MyCatPrint (
                 Str,
                 L"%02x",
-                (UINTN) ((VENDOR_DEVICE_PATH_WITH_DATA *) Vendor)->VendorDefinedData[Index]
+                (UINTN) (
+                    (VENDOR_DEVICE_PATH_WITH_DATA *) Vendor
+                )->VendorDefinedData[Index]
             );
         }
     }
@@ -319,7 +301,10 @@ VOID DevPathAcpi (
         );
     }
     else {
-        MyCatPrint (Str, L"Acpi(%08x,%x)", (UINTN) Acpi->HID, (UINTN) Acpi->UID);
+        MyCatPrint (
+            Str, L"Acpi(%08x,%x)",
+            (UINTN) Acpi->HID, (UINTN) Acpi->UID
+        );
     }
 }
 
@@ -351,15 +336,19 @@ VOID DevPathExtendedAcpi (
     UIDSTRIdx    = 0;
     CIDSTRIdx    = 0;
     ExtendedAcpi = DevPath;
-    Length       = (UINT16) DevicePathNodeLength ((EFI_DEVICE_PATH_PROTOCOL *) ExtendedAcpi);
+    Length = (UINT16) DevicePathNodeLength (
+        (EFI_DEVICE_PATH_PROTOCOL *) ExtendedAcpi
+    );
 
     AsChar8Array = (CHAR8 *) ExtendedAcpi;
 
     // find HIDSTR
     Anchor = 16;
-    for (Index = Anchor; Index < Length && AsChar8Array[Index] != '\0'; Index++) {
-        ;
-    }
+    for (
+        Index = Anchor;
+        Index < Length && AsChar8Array[Index] != '\0';
+        Index++
+    ) {}
 
     if (Index > Anchor) {
         HIDSTRIdx = Anchor;
@@ -367,9 +356,11 @@ VOID DevPathExtendedAcpi (
 
     // find UIDSTR
     Anchor = (UINT16) (Index + 1);
-    for (Index = Anchor; Index < Length && AsChar8Array[Index] != '\0'; Index++) {
-        ;
-    }
+    for (
+        Index = Anchor;
+        Index < Length && AsChar8Array[Index] != '\0';
+        Index++
+    ) {}
 
     if (Index > Anchor) {
         UIDSTRIdx = Anchor;
@@ -377,9 +368,11 @@ VOID DevPathExtendedAcpi (
 
     // find CIDSTR
     Anchor = (UINT16) (Index + 1);
-    for (Index = Anchor; Index < Length && AsChar8Array[Index] != '\0'; Index++) {
-        ;
-    }
+    for (
+        Index = Anchor;
+        Index < Length && AsChar8Array[Index] != '\0';
+        Index++
+    ) {}
 
     if (Index > Anchor) {
         CIDSTRIdx = Anchor;
@@ -388,21 +381,36 @@ VOID DevPathExtendedAcpi (
     if (HIDSTRIdx == 0 && CIDSTRIdx == 0 && ExtendedAcpi->UID == 0) {
         MyCatPrint (Str, L"AcpiExp(");
         if ((ExtendedAcpi->HID & PNP_EISA_ID_MASK) == PNP_EISA_ID_CONST) {
-            MyCatPrint (Str, L"PNP%04x,", (UINTN) EISA_ID_TO_NUM (ExtendedAcpi->HID));
+            MyCatPrint (
+                Str, L"PNP%04x,",
+                (UINTN) EISA_ID_TO_NUM (ExtendedAcpi->HID)
+            );
         }
         else {
-            MyCatPrint (Str, L"%08x,", (UINTN) ExtendedAcpi->HID);
+            MyCatPrint (
+                Str, L"%08x,",
+                (UINTN) ExtendedAcpi->HID
+            );
         }
 
         if ((ExtendedAcpi->CID & PNP_EISA_ID_MASK) == PNP_EISA_ID_CONST) {
-            MyCatPrint (Str, L"PNP%04x,", (UINTN)  EISA_ID_TO_NUM (ExtendedAcpi->CID));
+            MyCatPrint (
+                Str, L"PNP%04x,",
+                (UINTN) EISA_ID_TO_NUM (ExtendedAcpi->CID)
+            );
         }
         else {
-            MyCatPrint (Str, L"%08x,", (UINTN)  ExtendedAcpi->CID);
+            MyCatPrint (
+                Str, L"%08x,",
+                (UINTN) ExtendedAcpi->CID
+            );
         }
 
         if (UIDSTRIdx != 0) {
-            MyCatPrint (Str, L"%a)", AsChar8Array + UIDSTRIdx);
+            MyCatPrint (
+                Str, L"%a)",
+                AsChar8Array + UIDSTRIdx
+            );
         }
         else {
             MyCatPrint (Str, L"\"\")");
@@ -411,37 +419,61 @@ VOID DevPathExtendedAcpi (
     else {
         MyCatPrint (Str, L"AcpiEx(");
         if ((ExtendedAcpi->HID & PNP_EISA_ID_MASK) == PNP_EISA_ID_CONST) {
-            MyCatPrint (Str, L"PNP%04x,", (UINTN)  EISA_ID_TO_NUM (ExtendedAcpi->HID));
+            MyCatPrint (
+                Str, L"PNP%04x,",
+                (UINTN) EISA_ID_TO_NUM (ExtendedAcpi->HID)
+            );
         }
         else {
-            MyCatPrint (Str, L"%08x,", (UINTN) ExtendedAcpi->HID);
+            MyCatPrint (
+                Str, L"%08x,",
+                (UINTN) ExtendedAcpi->HID
+            );
         }
 
         if ((ExtendedAcpi->CID & PNP_EISA_ID_MASK) == PNP_EISA_ID_CONST) {
-            MyCatPrint (Str, L"PNP%04x,", (UINTN) EISA_ID_TO_NUM (ExtendedAcpi->CID));
+            MyCatPrint (
+                Str, L"PNP%04x,",
+                (UINTN) EISA_ID_TO_NUM (ExtendedAcpi->CID)
+            );
         }
         else {
-            MyCatPrint (Str, L"%08x,", (UINTN) ExtendedAcpi->CID);
+            MyCatPrint (
+                Str, L"%08x,",
+                (UINTN) ExtendedAcpi->CID
+            );
         }
 
-        MyCatPrint (Str, L"%x,", (UINTN) ExtendedAcpi->UID);
+        MyCatPrint (
+            Str, L"%x,",
+            (UINTN) ExtendedAcpi->UID
+        );
 
         if (HIDSTRIdx != 0) {
-            MyCatPrint (Str, L"%a,", AsChar8Array + HIDSTRIdx);
+            MyCatPrint (
+                Str, L"%a,",
+                AsChar8Array + HIDSTRIdx
+            );
         }
         else {
             MyCatPrint (Str, L"\"\",");
         }
 
         if (CIDSTRIdx != 0) {
-            MyCatPrint (Str, L"%a,", AsChar8Array + CIDSTRIdx);
+            MyCatPrint (
+                Str, L"%a,",
+                AsChar8Array + CIDSTRIdx
+            );
         }
         else {
             MyCatPrint (Str, L"\"\",");
         }
 
         if (UIDSTRIdx != 0) {
-            MyCatPrint (Str, L"%a)", AsChar8Array + UIDSTRIdx);
+            MyCatPrint (
+                Str, L"%a)",
+                AsChar8Array + UIDSTRIdx
+            );
         }
         else {
             MyCatPrint (Str, L"\"\")");
@@ -467,14 +499,19 @@ VOID DevPathAdrAcpi (
     UINT16                Length;
     UINT16                AdditionalAdrCount;
 
-    AcpiAdr            = DevPath;
-    Length             = (UINT16) DevicePathNodeLength ((EFI_DEVICE_PATH_PROTOCOL *) AcpiAdr);
+    AcpiAdr = DevPath;
+    Length = (UINT16) DevicePathNodeLength (
+        (EFI_DEVICE_PATH_PROTOCOL *) AcpiAdr
+    );
     AdditionalAdrCount = (UINT16) ((Length - 8) / 4);
 
     MyCatPrint (Str, L"AcpiAdr(%x", (UINTN) AcpiAdr->ADR);
 
     for (Index = 0; Index < AdditionalAdrCount; Index++) {
-        MyCatPrint (Str, L",%x", (UINTN) *(UINT32 *) ((UINT8 *) AcpiAdr + 8 + Index * 4));
+        MyCatPrint (
+            Str, L",%x",
+            (UINTN) *(UINT32 *) ((UINT8 *) AcpiAdr + 8 + Index * 4)
+        );
     } // for
 
     MyCatPrint (Str, L")");
@@ -520,7 +557,10 @@ VOID DevPathScsi (
     SCSI_DEVICE_PATH  *Scsi;
 
     Scsi = DevPath;
-    MyCatPrint (Str, L"Scsi(Pun%x,Lun%x)", (UINTN) Scsi->Pun, (UINTN) Scsi->Lun);
+    MyCatPrint (
+        Str, L"Scsi(Pun%x,Lun%x)",
+        (UINTN) Scsi->Pun, (UINTN) Scsi->Lun
+    );
 } // VOID DevPathScsi()
 
 /**
@@ -539,7 +579,10 @@ VOID DevPathFibre (
     FIBRECHANNEL_DEVICE_PATH  *Fibre;
 
     Fibre = DevPath;
-    MyCatPrint (Str, L"Fibre(Wwn%lx,Lun%x)", Fibre->WWN, Fibre->Lun);
+    MyCatPrint (
+        Str, L"Fibre(Wwn%lx,Lun%x)",
+        Fibre->WWN, Fibre->Lun
+    );
 } // VOID DevPathFibre()
 
 /**
@@ -558,7 +601,10 @@ VOID DevPath1394 (
     F1394_DEVICE_PATH *F1394Path;
 
     F1394Path = DevPath;
-    MyCatPrint (Str, L"1394(%lx)", &F1394Path->Guid);
+    MyCatPrint (
+        Str, L"1394(%lx)",
+        &F1394Path->Guid
+    );
 } // VOID DevPath1394()
 
 /**
@@ -577,7 +623,11 @@ VOID DevPathUsb (
     USB_DEVICE_PATH *Usb;
 
     Usb = DevPath;
-    MyCatPrint (Str, L"Usb(%x,%x)", (UINTN) Usb->ParentPortNumber, (UINTN) Usb->InterfaceNumber);
+    MyCatPrint (
+        Str, L"Usb(%x,%x)",
+        (UINTN) Usb->ParentPortNumber,
+        (UINTN) Usb->InterfaceNumber
+    );
 } // VOID DevPathUsb()
 
 /**
@@ -621,7 +671,10 @@ VOID DevPathLogicalUnit (
     DEVICE_LOGICAL_UNIT_DEVICE_PATH *LogicalUnit;
 
     LogicalUnit = DevPath;
-    MyCatPrint (Str, L"Unit(%x)", (UINTN) LogicalUnit->Lun);
+    MyCatPrint (
+        Str, L"Unit(%x)",
+        (UINTN) LogicalUnit->Lun
+    );
 } // VOID DevPathLogicalUnit()
 
 /**
@@ -702,7 +755,10 @@ VOID DevPathI2O (
     I2O_DEVICE_PATH *I2OPath;
 
     I2OPath = DevPath;
-    MyCatPrint (Str, L"I2O(%x)", (UINTN) I2OPath->Tid);
+    MyCatPrint (
+        Str, L"I2O(%x)",
+        (UINTN) I2OPath->Tid
+    );
 } // VOID DevPathI2O()
 
 /**
@@ -724,14 +780,19 @@ VOID DevPathMacAddr (
 
     MACDevPath    = DevPath;
     HwAddressSize = sizeof (EFI_MAC_ADDRESS);
-    if (MACDevPath->IfType == 0x01 || MACDevPath->IfType == 0x00) {
+    if (MACDevPath->IfType == 0x01 ||
+        MACDevPath->IfType == 0x00
+    ) {
         HwAddressSize = 6;
     }
 
     MyCatPrint (Str, L"Mac(");
 
     for (Index = 0; Index < HwAddressSize; Index++) {
-        MyCatPrint (Str, L"%02x", (UINTN) MACDevPath->MacAddress.Addr[Index]);
+        MyCatPrint (
+            Str, L"%02x",
+            (UINTN) MACDevPath->MacAddress.Addr[Index]
+        );
     }
 
     MyCatPrint (Str, L")");
@@ -857,17 +918,24 @@ VOID DevPathUart (
     } // switch
 
     if (Uart->BaudRate == 0) {
-        MyCatPrint (Str, L"Uart(DEFAULT,%c,", Parity);
+        MyCatPrint (
+            Str, L"Uart(DEFAULT,%c,", Parity);
     }
     else {
-        MyCatPrint (Str, L"Uart(%ld,%c,", Uart->BaudRate, Parity);
+        MyCatPrint (
+            Str, L"Uart(%ld,%c,",
+            Uart->BaudRate, Parity
+        );
     }
 
     if (Uart->DataBits == 0) {
         MyCatPrint (Str, L"D,");
     }
     else {
-        MyCatPrint (Str, L"%d,", (UINTN) Uart->DataBits);
+        MyCatPrint (
+            Str, L"%d,",
+            (UINTN) Uart->DataBits
+        );
     }
 
     switch (Uart->StopBits) {
@@ -920,7 +988,10 @@ VOID DevPathiSCSI (
         MyCatPrint (Str, L"%s,", L"CHAP_BI");
     }
 
-    MyCatPrint (Str, L"%s)", (IScsi->NetworkProtocol == 0) ? L"TCP" : L"reserved");
+    MyCatPrint (
+        Str, L"%s)",
+        (IScsi->NetworkProtocol == 0) ? L"TCP" : L"reserved"
+    );
 } // VOID DevPathiSCSI()
 
 /**
@@ -1007,7 +1078,10 @@ VOID DevPathCDROM (
     CDROM_DEVICE_PATH *Cd;
 
     Cd = DevPath;
-    MyCatPrint (Str, L"CDROM(Entry%x)", (UINTN) Cd->BootEntry);
+    MyCatPrint (
+        Str, L"CDROM(Entry%x)",
+        (UINTN) Cd->BootEntry
+    );
 } // VOID DevPathCDROM()
 
 /**
@@ -1045,7 +1119,10 @@ VOID DevPathMediaProtocol (
     MEDIA_PROTOCOL_DEVICE_PATH  *MediaProt;
 
     MediaProt = DevPath;
-    MyCatPrint (Str, L"Media(%g)", &MediaProt->Protocol);
+    MyCatPrint (
+        Str, L"Media(%g)",
+        &MediaProt->Protocol
+    );
 } // VOID DevPathMediaProtocol()
 
 /**
@@ -1064,7 +1141,10 @@ VOID DevPathFvFilePath (
     MEDIA_FW_VOL_FILEPATH_DEVICE_PATH *FvFilePath;
 
     FvFilePath = DevPath;
-    MyCatPrint (Str, L"%g", &FvFilePath->FvFileName);
+    MyCatPrint (
+        Str, L"%g",
+        &FvFilePath->FvFileName
+    );
 } // VOID DevPathFvFilePath()
 
 /**

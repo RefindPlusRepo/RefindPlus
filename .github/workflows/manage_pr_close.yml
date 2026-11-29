@@ -24,7 +24,7 @@ jobs:
       - id: app-token
         uses: actions/create-github-app-token@v3
         with:
-          app-id: ${{ vars.APP_ID }}
+          client-id: ${{ vars.APP_ID }}
           private-key: ${{ secrets.APP_PRIVATE_KEY }}
 
       # Accepted: PR Merged
@@ -56,4 +56,4 @@ jobs:
       - id: remove-labels
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
-        run: gh pr edit "$PR_NUMBER" --remove-label 'Triage,Queries,Pending,Prorogued'
+        run: gh pr edit "$PR_NUMBER" --remove-label 'Triage,Queries,Parked,Prorogued'

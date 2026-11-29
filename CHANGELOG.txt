@@ -1,6 +1,36 @@
 0.14.2.AG (PRE-RELEASE):
 -----------------------
-- PENDING
+- Fixes Loader Scan Issues
+  * Custom folders were skipped when scanning for loaders
+    - EFI files in such locations were no longer detected
+  * This bug was introduced in v0.14.2.AF (Commit 9e00756)
+    - Related: Commit 5176c47
+- Improves `BtrFS Location` Scanning/Matching
+  * Expands default targets:
+    - `@/boot`, `root/boot`, `@root/boot`
+  * Now only attempted on BtrFS volumes
+- Improves `Target Instance` Scanning/Matching
+  * Specifically handles `Debian Derivatives` like `Ubuntu` / `MX linux`
+  * Specifically handles `Ubuntu Derivatives` additionally
+  * Adds/Updates various loader icons
+- Improves `BadRamTag` Handling
+  * Max number of regions handled increased to `24`
+  * Better aligns misc boundary handling
+- Improves `Tools Row Position` Tuning. Thanks @zany130
+  * The Tools row can now be separately/additionally moved down
+  * Configurable via a new `row_tools_tune` configuration token
+- Improves `ArcaOS` Handling
+  * Better detection and icon allocation
+- Renames Configuration Tokens
+  * `icon_row_move` to `row_icons_move`
+  * `icon_row_tune` to `row_icons_tune`
+  * `badram_tag_wide` to `badram_tag_qwik`
+- The following deprecated settings have been dropped
+  * `don't_scan_dirs` for `dont_scan_dirs`
+  * `don't_scan_tools` for `dont_scan_tools`
+  * `don't_scan_files` for `dont_scan_files`
+  * `don't_scan_volumes` for `dont_scan_volumes`
+  * `don't_scan_firmware` for `dont_scan_firmware`
 
 
 0.14.2.AF (13 OCT 2026):

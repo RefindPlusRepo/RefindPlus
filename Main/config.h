@@ -73,7 +73,8 @@ typedef struct {
 #define MAX_SNAPSHOTS           (99)
 
 #define DONT_SCAN_VOLUMES L"LRS_ESP"
-#define ALSO_SCAN_DIRS    L"boot,@/boot"
+#define ALSO_SCAN_DIRS    L"boot"
+#define BTRFS_LOCATIONS   L"@/boot,root/boot,@root/boot"
 
 // Note: Combined with misc 'XYZ_FILES' items to create default
 #if defined (EFIX64)

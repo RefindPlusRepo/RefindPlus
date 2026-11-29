@@ -259,7 +259,6 @@ EG_IMAGE * BuiltinIcon (
 //
 // Load an icon for an operating system
 //
-
 static
 INTN UpdateBaseIcon (
     IN     CHAR16    *BaseName,
@@ -292,9 +291,9 @@ INTN UpdateBaseIcon (
     RetId = -1;
     if (*Image != NULL) {
         for (Index = 0; Index < BASE_OS_ICON_COUNT; Index++) {
-            if (TableBuiltinIconOS[Index].Image == NULL &&
-                MyStriCmp (BaseName, TableBuiltinIconOS[Index].FileName)
-            ) {
+            if (TableBuiltinIconOS[Index].Image == NULL && MyStriCmp (
+                BaseName, TableBuiltinIconOS[Index].FileName
+            )) {
                 RetId = Index;
 
                 break;
@@ -310,9 +309,9 @@ EG_IMAGE * LoadIndexedIcon (
     IN  CHAR16 *BaseName OPTIONAL,
     IN  UINTN   Id
 ) {
-    if (BaseName != NULL &&
-        !MyStriCmp (BaseName, TableBuiltinIconOS[Id].FileName)
-    ) {
+    if (BaseName != NULL && !MyStriCmp (
+        BaseName, TableBuiltinIconOS[Id].FileName
+    )) {
         return NULL;
     }
 
@@ -353,6 +352,28 @@ INTN CheckTheCache (
 
     return RetId;
 } // static INTN CheckTheCache()
+
+static
+INTN SyncImageAndID (
+    IN     CHAR16    *BaseName,
+    IN OUT EG_IMAGE **Image,
+    IN     INTN       TheID,
+    IN     BOOLEAN    BootLogo
+) {
+    // Skip cache check if BootLogo is set.
+    // BootLogo is not cached.
+    if (!BootLogo) {
+        TheID = CheckTheCache (
+            BaseName, Image
+        );
+    }
+
+    TheID = UpdateBaseIcon (
+        BaseName, Image, TheID
+    );
+
+    return TheID;
+} // static INTN SyncImageAndID()
 
 // Load an OS icon from among the comma-delimited list provided in OSIconName.
 // Searches for icons with extensions in 'ICON_EXTENSIONS' via egFindIcon().
@@ -403,17 +424,9 @@ EG_IMAGE * LoadOSIcon (
                 (BootLogo) ? L"boot" : L"os",
                 CutoutName
             );
-
-            // Skip cache check if BootLogo is set.
-            // BootLogo is not cached.
-            if (!BootLogo) {
-                OurId = CheckTheCache (
-                    BaseName, &Image
-                );
-            }
-
-            OurId = UpdateBaseIcon (
-                BaseName, &Image, OurId
+            OurId = SyncImageAndID (
+                BaseName, &Image,
+                OurId, BootLogo
             );
 
             MY_FREE_POOL(BaseName);
@@ -454,16 +467,9 @@ EG_IMAGE * LoadOSIcon (
             (BootLogo) ? L"boot" : L"os",
             FallbackIconName
         );
-        // BootLogo is not cached.
-        // Skip cache check if BootLogo is set.
-        if (!BootLogo) {
-            OurId = CheckTheCache (
-                BaseName, &Image
-            );
-        }
-
-        OurId = UpdateBaseIcon (
-            BaseName, &Image, OurId
+        OurId = SyncImageAndID (
+            BaseName, &Image,
+            OurId, BootLogo
         );
         MY_FREE_POOL(BaseName);
         if (Image != NULL) break;
@@ -475,17 +481,9 @@ EG_IMAGE * LoadOSIcon (
                 (BootLogo) ? L"boot" : L"os",
                 L"win"
             );
-
-            // BootLogo is not cached.
-            // Skip cache check if BootLogo is set.
-            if (!BootLogo) {
-                OurId = CheckTheCache (
-                    BaseName, &Image
-                );
-            }
-
-            OurId = UpdateBaseIcon (
-                BaseName, &Image, OurId
+            OurId = SyncImageAndID (
+                BaseName, &Image,
+                OurId, BootLogo
             );
             MY_FREE_POOL(BaseName);
             if (Image != NULL) break;
@@ -498,7 +496,6 @@ EG_IMAGE * LoadOSIcon (
                     L"os_%s",
                     FallbackIconName
                 );
-
                 OurId = UpdateBaseIcon (
                     BaseName, &Image, OurId
                 );
@@ -517,7 +514,9 @@ EG_IMAGE * LoadOSIcon (
         }
 
         /* Try the "unknown" icon specifically */
-        if (!MyStriCmp (FallbackIconName, L"unknown")) {
+        if (!MyStriCmp (
+            FallbackIconName, L"unknown"
+        )) {
             BaseName = StrDuplicate (L"os_unknown");
 
             Image = LoadIndexedIcon (

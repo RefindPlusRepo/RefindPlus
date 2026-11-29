@@ -10,11 +10,11 @@ The feature allows masking faulty memory regions to prevent them being used by t
 
 The feature may be useful to those unwilling/unable to change RAM modules with defective regions on otherwise perfectly fine units.
 
-Such units, typically with soldered-on RAM, often require expensive repair, or get discarded, due to small regions of faulty RAM.
+Such units, typically with soldered-on RAM, often require expensive repair, or get discarded, due to small defective RAM regions.
 
 <br>
 
-The `BadRamTag` feature is analogous to the masking in the Linux kernel as well as in the OpenCore and GRUB Bootloaders.
+The `BadRamTag` feature is similar to masking done by the Linux kernel as well as by the OpenCore and GRUB Bootloaders.
 
 This RefindPlus functionality additionally allows the automated scanning and identification of defective RAM regions.  
 
@@ -77,8 +77,8 @@ The following limits are enforced for system stability:
 * **Max Ranges:** A maximum of `20` defective regions can be specified.
 * **Size Limit:** No single defective region can exceed `1.0GB` (0x040000 pages).
 * **Automation Limit:** Only `EfiConventionalMemory` type handling can be automated.
-* **Max Address:** Ignores addresses beyond the 64-bit page-aligned ceiling (`0xfffffffffffff000`).
-* **Address 0:** Never tagged, or even probed, as holds the 'Real Mode' `Interrupt Vector Table (IVT)` on x86.
+* **Max Address:** Ignores addresses beyond the 32-bit and 64-bit page-aligned ceilings.
+* **Address 0:** Never tagged/probed, as holds x86 'Real Mode' `Interrupt Vector Table (IVT)`.
 
 > The size limit is raised to `4.0GB` when `badram_tag_mode` is set to `1`. \
 > `4.0GB` is allowed for initial `Mode 1` attempts on other modes with `badram_tag_wide` active. \
@@ -164,7 +164,7 @@ These outputs could potentially be passed to `LLM Bots` for conversion to a comm
 
 ## Troubleshooting
 
-### <ins>Status Report</ins>
+### <ins>Status Output</ins>
 
 The debug log reports the status of the `BadRamTag` operation:
 
@@ -181,11 +181,11 @@ The debug log reports the status of the `BadRamTag` operation:
 | Device Error      | Could not allocate memory space for the system memory map. |
 | Out of Resources  | Could not allocate memory space for internal buffer needs. |
 
-> RefindPlus will display an on-screen message on boot when errors are encountered. \
+> RefindPlus displays an on-screen message when errors are met by `BadRamTag`. \
 > However, `Not Ready`/`Already Started` do not trigger the on-screen message. \
 > This on-screen message is shown by all build types (`REL`, `DBG`, and `NPT`).
 
-### <ins>Some Issues and Fixes</ins>
+### <ins>Potential Issues and Possible Fixes</ins>
 
 #### ***`Automated Scan "Stuck"`***
 

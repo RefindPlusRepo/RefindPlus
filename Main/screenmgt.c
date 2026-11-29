@@ -1846,12 +1846,11 @@ VOID BltClearScreen (
             BannerPosX = (
                 Banner->Width < ScreenW
             ) ? ((ScreenW - Banner->Width) / 2) : 0;
-            BannerPosY = (INTN) (
-                ComputeRow0PosY(FALSE) / 2
-            ) - (INTN) Banner->Height;
-            if (BannerPosY < 0) {
-                BannerPosY = 0;
-            }
+
+            UINTN PixelY = GetRow0PixelY();
+            BannerPosY = (
+                PixelY > Banner->Height
+            ) ? PixelY - Banner->Height : 0;
 
             GlobalConfig.BannerBottomEdge = BannerPosY + Banner->Height;
 

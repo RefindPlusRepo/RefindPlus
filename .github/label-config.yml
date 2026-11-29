@@ -340,6 +340,9 @@ Dropped:
 # The `Documentation` label is added to issues
 Documentation:
   issues:
+    # Add labels
+    label:
+      - 'Tagged'
     # Remove labels
     unlabel:
       - 'Not-Planned'
@@ -351,7 +354,6 @@ Documentation:
       - 'Triage'
       - 'No-Log'
       - 'Parked'
-      - 'Tagged'
       - 'Stale'
       - 'Bug'
       - 'Noted'
@@ -362,7 +364,10 @@ Documentation:
       - 'Dropped'
       - 'Prorogued'
       - 'Incomplete'
+      - 'Unresolved'
       - 'Cannot-Replicate'
+    # Close thread
+    close: true
 
 # The `Duplicate` label is added to issues
 Duplicate:

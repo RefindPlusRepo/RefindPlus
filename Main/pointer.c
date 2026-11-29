@@ -112,7 +112,7 @@ VOID pdCleanup (VOID) {
     NumSPointerDevices    = 0;
 
     #if REFIT_DEBUG > 0
-    MsgStr = L"Disable Pointer Protocols ... Success";
+    MsgStr = L"Disable Pointer Apparatus ... Success";
     ALT_LOG(1, LOG_THREE_STAR_MID, L"%s", MsgStr);
     LOG_MSG("%s  - %s", OffsetNext, MsgStr);
     #endif
@@ -187,7 +187,7 @@ VOID pdInitialize (VOID) {
 
     #if REFIT_DEBUG > 0
     MsgStr = StrDuplicate (
-        L"Activate Pointer Devices:"
+        L"Restructure Pointer Protocols:"
     );
     ALT_LOG(1, LOG_LINE_NORMAL, L"%s", MsgStr);
     LOG_MSG("\n");
@@ -244,7 +244,7 @@ VOID pdInitialize (VOID) {
 
     #if REFIT_DEBUG > 0
     MsgStr = PoolPrint (
-        L"Enable Type 'A' (Touch Style) Pointer ... %r",
+        L"Actuate Pointer Protocol 'APP' [Touch] ... %r",
         EnableStatusTouch
     );
     ALT_LOG(1, LOG_THREE_STAR_MID, L"%s", MsgStr);
@@ -310,7 +310,7 @@ VOID pdInitialize (VOID) {
 
     #if REFIT_DEBUG > 0
     MsgStr = PoolPrint (
-        L"Enable Type 'S' (Mouse Style) Pointer ... %r",
+        L"Actuate Pointer Protocol 'SPP' [Mouse] ... %r",
         EnableStatusMouse
     );
     ALT_LOG(1, LOG_THREE_STAR_MID, L"%s", MsgStr);
@@ -357,7 +357,7 @@ VOID pdInitialize (VOID) {
     }
 
     MsgStr = PoolPrint (
-        L"Enable Pointer Devices ... %r",
+        L"Start Pointer Devices ... %r",
         Status
     );
     ALT_LOG(1, LOG_LINE_NORMAL, L"%s", MsgStr);

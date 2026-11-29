@@ -84,7 +84,7 @@ jobs:
           token: ${{ steps.app-token.outputs.token }}
           releases-only: true
 
-      # ── Comment Variants ──────────────────────────────────────────
+      # Comment Variants
       - name: Create comment (build_msg=Yes, note)
         if: |
           github.event.inputs.show_build_msg == 'Yes' &&
@@ -194,7 +194,7 @@ jobs:
           } > /tmp/comment-body.md
           gh issue comment "$ISSUE_NUMBER" --body-file /tmp/comment-body.md
 
-      # ── Label Management ──────────────────────────────────────────
+      # Label Management
       - name: Add Resolved label
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
@@ -205,7 +205,7 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: gh issue edit "$ISSUE_NUMBER" --remove-label 'Accepted,Unresolved,Not-Planned,Invalid,Triage,Queries,Noted,No-Log'
 
-      # ── Close Issue (if open) ─────────────────────────────────────
+      # Close Issue (if open)
       - name: Close issue (if not already closed)
         if: env.isclosed == 'false'
         env:

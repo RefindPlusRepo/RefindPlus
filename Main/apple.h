@@ -93,7 +93,7 @@ typedef struct {
 #define APFS_VOLUME_ROLE_INSTALLER  (0x20)
 #define APFS_VOLUME_ROLE_DATA       (0x40)
 #define APFS_VOLUME_ROLE_UPDATE     (0xC0)
-#define APFS_VOLUME_ROLE_UNKNOWN    (0xFF)
+#define APFS_VOLUME_ROLE_UNKNOWN    (0xFF) // Custom ... RefindPlus
 typedef UINT32 APFS_VOLUME_ROLE;
 
 #define APFS_VOLUME_ENUM_SHIFT               (6)

@@ -37,7 +37,7 @@ concurrency:
 
 jobs:
 
-  # ── Remove: Abandoned ─────────────────────────────────────────────
+  # Remove: Abandoned
   label_remove_abandoned:
     name: Label - Remove - Abandoned
     runs-on: ubuntu-latest
@@ -57,7 +57,7 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: gh issue edit "$ISSUE_NUMBER" --remove-label 'Abandoned'
 
-  # ── Remove: Cancelled ─────────────────────────────────────────────
+  # Remove: Cancelled
   label_remove_cancelled:
     name: Label - Remove - Cancelled
     runs-on: ubuntu-latest
@@ -77,7 +77,7 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: gh issue edit "$ISSUE_NUMBER" --remove-label 'Cancelled'
 
-  # ── Remove: Cannot-Replicate ──────────────────────────────────────
+  # Remove: Cannot-Replicate
   label_remove_cannot-replicate:
     name: Label - Remove - Cannot-Replicate
     runs-on: ubuntu-latest
@@ -97,7 +97,7 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: gh issue edit "$ISSUE_NUMBER" --remove-label 'Cannot-Replicate'
 
-  # ── Remove: Declined ─────────────────────────────────────────────
+  # Remove: Declined
   label_remove_declined:
     name: Label - Remove - Declined
     runs-on: ubuntu-latest
@@ -116,7 +116,7 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: gh issue edit "$ISSUE_NUMBER" --remove-label 'Declined'
 
-  # ── Remove: Duplicate ─────────────────────────────────────────────
+  # Remove: Duplicate
   label_remove_duplicate:
     name: Label - Remove - Duplicate
     runs-on: ubuntu-latest
@@ -136,7 +136,7 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: gh issue edit "$ISSUE_NUMBER" --remove-label 'Duplicate,Resolved'
 
-  # ── Remove: Incomplete ────────────────────────────────────────────
+  # Remove: Incomplete
   label_remove_incomplete:
     name: Label - Remove - Incomplete
     runs-on: ubuntu-latest
@@ -156,7 +156,7 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: gh issue edit "$ISSUE_NUMBER" --remove-label 'Incomplete'
 
-  # ── Remove: Invalid ───────────────────────────────────────────────
+  # Remove: Invalid
   label_remove_invalid:
     name: Label - Remove - Invalid
     runs-on: ubuntu-latest
@@ -176,7 +176,7 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: gh issue edit "$ISSUE_NUMBER" --remove-label 'Invalid'
 
-  # ── Remove: NoLog ─────────────────────────────────────────────────
+  # Remove: NoLog
   label_remove_nolog:
     name: Label - Remove - NoLog
     runs-on: ubuntu-latest
@@ -196,7 +196,7 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: gh issue edit "$ISSUE_NUMBER" --remove-label 'No-Log'
 
-  # ── Remove: Triage ────────────────────────────────────────────────
+  # Remove: Triage
   label_remove_triage:
     name: Label - Remove - Triage
     runs-on: ubuntu-latest
@@ -216,7 +216,7 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: gh issue edit "$ISSUE_NUMBER" --remove-label 'Triage,No-Log'
 
-  # ── Remove: Parked ────────────────────────────────────────────────
+  # Remove: Parked
   label_remove_parked:
     name: Label - Remove - Parked
     runs-on: ubuntu-latest
@@ -236,7 +236,7 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: gh issue edit "$ISSUE_NUMBER" --remove-label 'Parked'
 
-  # ── Remove: Prorogued ─────────────────────────────────────────────
+  # Remove: Prorogued
   label_remove_prorogued:
     name: Label - Remove - Prorogued
     runs-on: ubuntu-latest
@@ -256,7 +256,7 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: gh issue edit "$ISSUE_NUMBER" --remove-label 'Prorogued'
 
-  # ── Remove: Resolved ──────────────────────────────────────────────
+  # Remove: Resolved
   label_remove_resolved:
     name: Label - Remove - Resolved
     runs-on: ubuntu-latest
@@ -276,7 +276,7 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: gh issue edit "$ISSUE_NUMBER" --remove-label 'Resolved'
 
-  # ── Remove: Tagged ────────────────────────────────────────────────
+  # Remove: Tagged
   label_remove_tagged:
     name: Label - Remove - Tagged
     runs-on: ubuntu-latest
@@ -296,7 +296,7 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: gh issue edit "$ISSUE_NUMBER" --remove-label 'Tagged'
 
-  # ── Remove: Queries ───────────────────────────────────────────────
+  # Remove: Queries
   label_remove_queries:
     name: Label - Remove - Queries
     runs-on: ubuntu-latest
@@ -316,7 +316,7 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: gh issue edit "$ISSUE_NUMBER" --remove-label 'Queries'
 
-  # ── Remove: Upstream ──────────────────────────────────────────────
+  # Remove: Upstream
   label_remove_upstream:
     name: Label - Remove - Upstream
     runs-on: ubuntu-latest
@@ -336,7 +336,7 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: gh issue edit "$ISSUE_NUMBER" --remove-label 'Upstream'
 
-  # ── Remove: Not-Planned ───────────────────────────────────────────
+  # Remove: Not-Planned
   label_remove_wontfix:
     name: Label - Remove - Not-Planned
     runs-on: ubuntu-latest

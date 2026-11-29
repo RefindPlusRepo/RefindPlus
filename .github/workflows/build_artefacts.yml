@@ -170,13 +170,18 @@ jobs:
 
           # Set Type Flag
           FlagFind=0
-          ADD_TAG="${ENV_WORK_DIR}/Main/main.c"
+          ADD_TAG="${ENV_WORK_DIR}/core/main.c"
           if [[ -f "${ADD_TAG}" ]]; then
             FlagFind=1
           else
-            ADD_TAG="${ENV_WORK_DIR}/BootMaster/main.c"
+            ADD_TAG="${ENV_WORK_DIR}/Main/main.c"
             if [[ -f "${ADD_TAG}" ]]; then
               FlagFind=1
+            else
+              ADD_TAG="${ENV_WORK_DIR}/BootMaster/main.c"
+              if [[ -f "${ADD_TAG}" ]]; then
+                FlagFind=1
+              fi
             fi
           fi
 
@@ -269,7 +274,7 @@ jobs:
         ###
       - name: Upload Artefact (REL)
         if: success() && contains(github.event.inputs.build_type, 'REL')
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: "${{ github.event.inputs.sign_output == 'NO' && 'x64_RefindPlus-Artefacts_REL' || 'NOT_SIGNED---x64_RefindPlus-Artefacts_REL' }}"
           path: |
@@ -278,7 +283,7 @@ jobs:
 
       - name: Upload Artefact (DBG)
         if: success() && contains(github.event.inputs.build_type, 'DBG')
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: "${{ github.event.inputs.sign_output == 'NO' && 'x64_RefindPlus-Artefacts_DBG' || 'NOT_SIGNED---x64_RefindPlus-Artefacts_DBG' }}"
           path: |
@@ -287,7 +292,7 @@ jobs:
 
       - name: Upload Artefact (NPT)
         if: success() && contains(github.event.inputs.build_type, 'NPT')
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: "${{ github.event.inputs.sign_output == 'NO' && 'x64_RefindPlus-Artefacts_NPT' || 'NOT_SIGNED---x64_RefindPlus-Artefacts_NPT' }}"
           path: |
@@ -295,11 +300,11 @@ jobs:
               ~/Documents/RefindPlus/edk2/Build/RefindPlus/NOOPT_XCODE5/x64/*.txt
 
 
-      ###
-      # Advice on recommended action on file names
-      # Only display here if not signing artefacts
-      # Otherwise, display after signing artefacts
-      ###
+        ###
+        # Advice on recommended action on file names
+        # Only display here if not signing artefacts
+        # Otherwise, display after signing artefacts
+        ###
       - name: Build Notice
         if: ${{ github.event.inputs.sign_output == 'NO' }}
         shell: bash
@@ -429,21 +434,21 @@ jobs:
 
       - name: Fetch Interim Artefact (REL)
         if: contains(github.event.inputs.build_type, 'REL')
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: NOT_SIGNED---x64_RefindPlus-Artefacts_REL
           path: Unsigned_REL
 
       - name: Fetch Interim Artefact (DBG)
         if: contains(github.event.inputs.build_type, 'DBG')
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: NOT_SIGNED---x64_RefindPlus-Artefacts_DBG
           path: Unsigned_DBG
 
       - name: Fetch Interim Artefact (NPT)
         if: contains(github.event.inputs.build_type, 'NPT')
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: NOT_SIGNED---x64_RefindPlus-Artefacts_NPT
           path: Unsigned_NPT
@@ -748,7 +753,7 @@ jobs:
         ###
       - name: Upload Signed Binaries (REL)
         if: contains(github.event.inputs.build_type, 'REL')
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: x64_RefindPlus-Artefacts_REL
           path: |
@@ -759,7 +764,7 @@ jobs:
 
       - name: Upload Signed Binaries (DBG)
         if: contains(github.event.inputs.build_type, 'DBG')
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: x64_RefindPlus-Artefacts_DBG
           path: |
@@ -770,7 +775,7 @@ jobs:
 
       - name: Upload Signed Binaries (NPT)
         if: contains(github.event.inputs.build_type, 'NPT')
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: x64_RefindPlus-Artefacts_NPT
           path: |
@@ -780,10 +785,10 @@ jobs:
               NPT_signed_DIR/*.txt
 
 
-      ###
-      # Advice on recommended action on file names
-      # Always displayed here if signing artefacts
-      ###
+        ###
+        # Advice on recommended action on file names
+        # Always displayed here if signing artefacts
+        ###
       - name: Signature Notice
         if: always()
         shell: bash

@@ -18,21 +18,22 @@ A Boot Manager for Mac and PC
 
 ## Overview
 
-RefindPlus is a fork of _`rEFInd`_ that provides extended functionality via enhancements and fixes that include several Apple Mac and UEFI-PC related items that may be of interest to anyone requiring a boot manager for Mac and PC.
+RefindPlus is a fork of _`rEFInd`_ that provides extended functionality via enhancements and fixes that include several Apple Mac and UEFI-PC related items that may be of interest to anyone requiring a boot manager for Mac or PC.
 
-> `'RefindPlus'` is a case-sensitive single word.
+> **The 'RefindPlus' Name** \
+> A single case-sensitive word.
 >
 > > [Standard]:- **RefindPlus** \
 > > [Lowercase]:- **refindplus** \
 > > [Uppercase]:- **REFINDPLUS**
 >
-> It _MAY_ be abbreviated as '**RP**' or '**rp**'. \
-> It _MUST NOT_ be split or otherwise mutated.
+> _MAY_ be abbreviated as '**RP**' or '**rp**'. \
+> _MUST NOT_ be split or otherwise mutated.
 
 RefindPlus is particularly useful for those with additional configuration needs or that require advanced or otherwise non-standard (hence typically unavailable) options for running operating systems and uEFI utilities on Mac and PC.
 
 Some RefindPlus Features:
-- Maintains feature and configuration parity with `Upstream v0.14.2` base.
+- Maintains `Upstream 0.14.2` feature/configuration forward compatibility.
 - Provides options to [tag faulty RAM regions](https://github.com/RefindPlusRepo/RefindPlus/blob/GOPFix/BADRAM.md) as `unusable` to extend device life.
 - Provides protection against damage to vulnerable Mac nvRAM by UEFI Windows.
 - Emulates UEFI 2.x on EFI 1.x units to permit running UEFI 2.x utilities on such units.
@@ -66,7 +67,7 @@ Some RefindPlus Features:
 
 A simple and direct way is to manually make the RefindPlus efi file a `UEFI Fallback File` by naming it accordingly, `BOOTx64.efi`, and placing this in the `UEFI Fallback Path` of a disk, `/EFI/BOOT`. The configuration file should be placed next to the RefindPlus efi file along with optional `drivers`, `tools`, and/or `icons` folders as required.
 
-> Only `x86_64` builds of RefindPlus are currently distributed and supported.
+> Only `x86_64` builds of RefindPlus are distributed/supported.
 >
 > External ports can be slower than internal by an order of magnitude. \
 > HDD disks are slower than SSD/NVMe drives by an order of magnitude. \
@@ -107,7 +108,7 @@ Token | Functionality
 ----- | -----
 badram_tag_list        |Allows providing a list of faulty memory regions to be marked as `unusable`
 badram_tag_mode        |Controls whether and how faulty memory regions are managed by the program
-badram_tag_wide        |Allows first trying a simpler, and faster, process for some tag modes
+badram_tag_qwik        |Allows first trying a simpler, and faster, process for some tag modes
 continue_on_warning    |Proceed as if a key was pressed after screen warnings (for unattended boot)
 csr_dynamic            |Actively sets or unsets Apple's `Configurable Security Restrictions (CSR)`
 csr_normalise          |Removes the `APPLE_INTERNAL` CSR bit, when present, to permit OTA updates
@@ -197,11 +198,11 @@ In addition to the new functionality listed above, the following upstream config
   - Logging is never active on `REL` files (for day-to-day use).
   - Logging is always active on `DBG` and `NPT` files (for trouble shooting).
 - **"resolution":** The `max` setting is redundant in RefindPlus, which always defaults to the maximum available resolution when a resolution is not specified or is not available for any other reason.
-- **"screensaver":** The screensaver cycles through a set of colours as opposed to a single grey colour.
+- **"screensaver":** The screensaver cycles through a set of colours as opposed to a single grey.
 
 ## Divergence
 
-Significant visible implementation differences vis-a-vis the upstream base are:
+Significant visible implementation differences vis-a-vis the upstream base include:
 - **UEFI Secure Boot:** RefindPlus binaries as from v0.14.2.AD include the `Secure Boot Advanced Targeting (SBAT)` section required by Shim v15.3/newer for secure boot support but require users to self-sign binaries before enrolling certificates. Use [this process](https://www.rodsbooks.com/refind/secureboot.html#mok) outlined upstream.
   - > An adaptation of the process for RefindPlus is [provided here](https://github.com/RefindPlusRepo/RefindPlus/discussions/190#discussioncomment-10130431). Modify for newer releases as required.
   - > Refer to [this summation](https://forum.manjaro.org/t/howto-enable-secure-boot-with-refind/121403/6) for further insight.

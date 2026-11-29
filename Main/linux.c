@@ -285,7 +285,10 @@ CHAR16 * FindInitrd (
                 if ((SharedChars > MaxSharedChars) ||
                     (
                         SharedChars == MaxSharedChars
-                        && StrLen (CurrentInitrdName->Value) < StrLen (MaxSharedInitrd->Value)
+                        && (
+                            StrLen (CurrentInitrdName->Value) <
+                            StrLen (MaxSharedInitrd->Value)
+                        )
                     )
                 ) {
                     BREAD_CRUMB(L"%a:  9a 1b 2a 5a 1", __func__);
@@ -339,32 +342,6 @@ CHAR16 * FindInitrd (
 
     return InitrdName;
 } // static CHAR16 * FindInitrd()
-
-
-static
-VOID AddMenuEntrySpacer (
-    IN OUT REFIT_MENU_SCREEN **Screen
-) {
-    REFIT_MENU_ENTRY *MenuEntrySpacer;
-
-
-    if (Screen == NULL || *Screen == NULL) {
-        // Early Return
-        return;
-    }
-
-    MenuEntrySpacer = AllocateZeroPool (
-        sizeof (REFIT_MENU_ENTRY)
-    );
-    if (MenuEntrySpacer == NULL) {
-        // Early Return
-        return;
-    }
-
-    MenuEntrySpacer->Title = StrDuplicate (GEN_TAG);
-    MenuEntrySpacer->Tag = TAG_SPACER;
-    AddMenuEntry (*Screen, MenuEntrySpacer);
-} // static VOID AddMenuEntrySpacer()
 
 // Adds InitrdPath to Options, but only if Options does not already include an
 // initrd= line or a `%v` variable. Done to enable overriding the default initrd
@@ -568,14 +545,14 @@ VOID ParseHelper (
             TokenCount = ReadTokenLine (
                 File, &TokenList
             );
-            if (TokenCount == 0) {
+            if (TokenCount < 1) {
                 // Flag to Exit Loop
                 Depart = TRUE;
             }
             else {
-                if (TokenCount > 1 &&
-                    MyStriCmp (TokenList[0], TargetType)
-                ) {
+                if (TokenCount > 1 && MyStriCmp (
+                    TokenList[0], TargetType
+                )) {
                     Depart = TRUE;
 
                     MY_FREE_POOL(TempName);
@@ -600,8 +577,8 @@ VOID ParseHelper (
 
     MY_FREE_FILE(File);
 
+    ToLower (*ReturnTag);
     if (!FirstOnly) {
-        ToLower (*ReturnTag);
         MY_FREE_POOL(TempName);
     }
 
@@ -609,20 +586,13 @@ VOID ParseHelper (
         return;
     }
 
-    // Capitalise First Letter
-    if (TempName[0] >= L'a' &&
-        TempName[0] <= L'z'
-    ) {
-        TempName[0] = TempName[0] - L'a' + L'A';
-    }
-
     MY_FREE_POOL(*ReturnTag);
     *ReturnTag = TempName;
+    StripBeyond (*ReturnTag);
 } // static VOID ParseHelper()
 
-// Read the specified file and add values of "ID", "NAME", or "DISTRIB_ID"
-// tokens to the "ReturnTag" list. Intended for adding Linux distribution
-// clues gleaned from the "/etc/os-release" and "/etc/lsb-release" files.
+// Read specified file and add values
+// of tokens to the "ReturnTag" list.
 static
 VOID ParseReleaseFile (
     CHAR16       **ReturnTag,
@@ -630,10 +600,24 @@ VOID ParseReleaseFile (
     CHAR16        *FileName,
     BOOLEAN        FirstOnly
 ) {
-    if (Volume   == NULL ||
-        FileName == NULL ||
+    if (Volume          == NULL ||
+        FileName        == NULL ||
+        Volume->RootDir == NULL ||
         !FileExists (Volume->RootDir, FileName)
     ) {
+        return;
+    }
+
+    if (!MyStriCmp (
+        FileName,
+        L"etc\\os-release"
+    )) {
+        ParseHelper (
+            ReturnTag, Volume,
+            FileName, L"DISTRIB_ID",
+            FirstOnly
+        );
+
         return;
     }
 
@@ -643,17 +627,7 @@ VOID ParseReleaseFile (
         FirstOnly
     );
 
-    if (!FirstOnly  ||
-        *ReturnTag == NULL
-    ) {
-        ParseHelper (
-            ReturnTag, Volume,
-            FileName, L"DISTRIB_ID",
-            FirstOnly
-        );
-    }
-
-    if (!FirstOnly  ||
+    if (!FirstOnly ||
         *ReturnTag == NULL
     ) {
         ParseHelper (
@@ -663,7 +637,7 @@ VOID ParseReleaseFile (
         );
     }
 
-    if (!FirstOnly  ||
+    if (!FirstOnly ||
         *ReturnTag == NULL
     ) {
         ParseHelper (
@@ -674,6 +648,186 @@ VOID ParseReleaseFile (
     }
 } // static VOID ParseReleaseFile()
 
+static
+BOOLEAN SyncDerivUbuntu (
+    CHAR16       **ReturnTag,
+    REFIT_VOLUME  *Volume,
+    BOOLEAN        FirstOnly
+) {
+    CHAR16        *Derivative;
+    CHAR16        *TempList;
+    BOOLEAN        DerivTag;
+
+
+    if (Volume == NULL ||
+        *ReturnTag == NULL
+    ) {
+        return FALSE;
+    }
+
+    if (!IsStriStr (
+        *ReturnTag, L"ubuntu"
+    )) {
+        return FALSE;
+    }
+
+    Derivative = NULL;
+    ParseHelper (
+        &Derivative, Volume,
+        L"etc\\lsb-release", L"DISTRIB_ID",
+        TRUE
+    );
+
+    if (Derivative == NULL) {
+        return FALSE;
+    }
+
+    if (IsStriStr (
+        Derivative, L"ubuntu"
+    )) {
+        // Treat as Base Ubuntu ... Exit.
+        MY_FREE_POOL(Derivative);
+        return TRUE;
+    }
+
+    DerivTag = FALSE;
+    if (MyStriCmp (
+        Derivative, L"pop"
+    )) {
+        // Treat as Pop_OS.
+        DerivTag = TRUE;
+        MY_FREE_POOL(Derivative);
+        Derivative = StrDuplicate (L"pop");
+    }
+
+    if (!DerivTag && MyStriCmp (
+        Derivative, L"zorin"
+    )) {
+        // Treat as ZorinOS.
+        DerivTag = TRUE;
+        MY_FREE_POOL(Derivative);
+        Derivative = StrDuplicate (L"zorin");
+    }
+
+    ToLower (Derivative);
+
+    if (FirstOnly) {
+        MY_FREE_POOL(*ReturnTag);
+        *ReturnTag = Derivative;
+        return DerivTag;
+    }
+
+    // Specific Before Generic
+    MergeUniqueWords (
+        &Derivative,
+        L"ubuntu", L','
+    );
+
+    TempList = *ReturnTag;
+    *ReturnTag = Derivative;
+    Derivative = NULL;
+
+    MergeUniqueItems (
+        ReturnTag,
+        TempList, L','
+    );
+    MY_FREE_POOL(TempList);
+
+    return DerivTag;
+} // static BOOLEAN SyncDerivUbuntu()
+
+static
+VOID SyncDerivDebian (
+    CHAR16       **ReturnTag,
+    REFIT_VOLUME  *Volume,
+    BOOLEAN        FirstOnly
+) {
+    CHAR16        *Derivative;
+    CHAR16        *TempList;
+    BOOLEAN        DerivTag;
+
+
+    if (Volume == NULL ||
+        *ReturnTag == NULL
+    ) {
+        return;
+    }
+
+    if (!IsStriStr (
+        *ReturnTag, L"debian"
+    )) {
+        return;
+    }
+
+    Derivative = NULL;
+    ParseHelper (
+        &Derivative, Volume,
+        L"etc\\lsb-release", L"DISTRIB_ID",
+        TRUE
+    );
+
+    if (IsStriStr (
+        Derivative, L"debian"
+    )) {
+        // Treat as Base Debian ... Exit.
+        MY_FREE_POOL(Derivative);
+        return;
+    }
+
+    DerivTag = (
+        Derivative == NULL && FileExists (
+            Volume->RootDir, L"etc\\mx-version"
+        )
+    );
+
+    if (DerivTag || MyStriCmp (
+        Derivative, L"mx"
+    )) {
+        // Treat as MX Linux.
+        DerivTag = TRUE;
+        MY_FREE_POOL(Derivative);
+        Derivative = StrDuplicate (L"mx");
+    }
+
+    if (!DerivTag) {
+        DerivTag = SyncDerivUbuntu (
+            &Derivative, Volume, FirstOnly
+        );
+        if (DerivTag && Derivative == NULL) {
+            Derivative = StrDuplicate (L"ubuntu");
+            DerivTag = FALSE;
+        }
+    }
+
+    if (Derivative == NULL) {
+        return;
+    }
+
+    ToLower (Derivative);
+
+    if (FirstOnly) {
+        MY_FREE_POOL(*ReturnTag);
+        *ReturnTag = Derivative;
+        return;
+    }
+
+    // Specific Before Generic
+    MergeUniqueWords (
+        &Derivative,
+        L"debian", L','
+    );
+
+    TempList = *ReturnTag;
+    *ReturnTag = Derivative;
+    Derivative = NULL;
+
+    MergeUniqueItems (
+        ReturnTag,
+        TempList, L','
+    );
+    MY_FREE_POOL(TempList);
+} // static VOID SyncDerivDebian()
+
 VOID HandleParseCall (
     CHAR16       **ReturnTag,
     REFIT_VOLUME  *Volume,
@@ -681,50 +835,59 @@ VOID HandleParseCall (
     BOOLEAN        VolumeTags
 ) {
     CHAR16        *VolTempName;
-    CHAR16        *RelFileType;
+    CHAR16        *VolNameFlag;  // Do *NOT* Free
 
 
-    if (Volume == NULL) {
+    if (Volume == NULL  ||
+        Volume->RootDir == NULL
+    ) {
         return;
     }
 
-    if (FileExists (Volume->RootDir, L"etc\\os-release")) {
-        RelFileType = L"etc\\os-release";
-    }
-    else {
-        RelFileType = L"usr\\lib\\os-release";
-    }
     ParseReleaseFile (
         ReturnTag, Volume,
-        RelFileType, FirstOnly
+        L"etc\\os-release", FirstOnly
     );
-
-    if (!FirstOnly || *ReturnTag == NULL) {
+    if (*ReturnTag == NULL) {
         ParseReleaseFile (
             ReturnTag, Volume,
-            L"etc\\lsb-release", FirstOnly
+            L"usr\\lib\\os-release", FirstOnly
         );
+
+        if (*ReturnTag == NULL) {
+            ParseReleaseFile (
+                ReturnTag, Volume,
+                L"etc\\lsb-release", FirstOnly
+            );
+
+            if (*ReturnTag == NULL) {
+                return;
+            }
+        }
     }
+
+    SyncDerivDebian (
+        ReturnTag, Volume, FirstOnly
+    );
 
     // DA-TAG: Strip Misc Unwanted Out
     DeleteItemFromCsvList (L"os",    ReturnTag);
     DeleteItemFromCsvList (L"gnu",   ReturnTag);
     DeleteItemFromCsvList (L"linux", ReturnTag);
 
-    if (VolumeTags) {
-        VolTempName = *ReturnTag;
-        if (IsStriStr (VolTempName, L"Opensuse")) {
-            *ReturnTag = StrDuplicate (
-                L"OpenSUSE Volume"
-            );
-        }
-        else {
-            *ReturnTag = PoolPrint (
-                L"%s Volume", VolTempName
-            );
-        }
-        MY_FREE_POOL(VolTempName);
+    if (!VolumeTags || *ReturnTag == NULL) {
+        return;
     }
+
+    VolNameFlag = GetShowName (
+        *ReturnTag
+    );
+    VolTempName = *ReturnTag;
+    *ReturnTag = PoolPrint (
+        L"%s Volume", VolNameFlag
+    );
+    MY_SOFT_FREE(VolNameFlag);
+    MY_FREE_POOL(VolTempName);
 } // VOID HandleParseCall()
 
 // Try to guess Linux distribution name and add to ReturnTag list
@@ -770,7 +933,9 @@ VOID GuessLinuxDistribution (
 
     // Search for clues in kernel filename
     BREAD_CRUMB(L"%a:  5", __func__);
-    if (FindSubStr (LoaderPath, L".fc")) {
+    if (FindSubStr (
+        LoaderPath, L".fc"
+    )) {
         BREAD_CRUMB(L"%a:  5a 1 - Fedora Loader", __func__);
         if (FirstOnly) {
             BREAD_CRUMB(L"%a:  5a 1a 1", __func__);
@@ -789,7 +954,9 @@ VOID GuessLinuxDistribution (
         }
         BREAD_CRUMB(L"%a:  5a 2", __func__);
     }
-    else if (FindSubStr (LoaderPath, L".el")) {
+    else if (FindSubStr (
+        LoaderPath, L".el"
+    )) {
         BREAD_CRUMB(L"%a:  5b 1 - RedHat Loader", __func__);
         if (FirstOnly) {
             BREAD_CRUMB(L"%a:  5b 1a 1", __func__);
@@ -822,7 +989,9 @@ VOID GuessLinuxDistribution (
             ShowName = GetShowName (
                 LinuxName
             );
-            if (FindSubStr (LoaderPath, ShowName)) {
+            if (FindSubStr (
+                LoaderPath, ShowName
+            )) {
                 Found = TRUE;
 
                 if (FirstOnly) {
@@ -839,7 +1008,9 @@ VOID GuessLinuxDistribution (
                 }
             }
 
-            if (!Found && FindSubStr (LoaderPath, LinuxName)) {
+            if (!Found && FindSubStr (
+                LoaderPath, LinuxName
+            )) {
                 Found = TRUE;
 
                 if (FirstOnly) {
@@ -879,10 +1050,6 @@ VOID AddKernelToSubmenu (
     CHAR16       *FileName,
     REFIT_VOLUME *Volume
 ) {
-    #if REFIT_DEBUG > 0
-    BOOLEAN  CheckMute = FALSE;
-    #endif
-
     REFIT_FILE          *File;
     CHAR16             **TokenList = NULL;
     CHAR16              *Path;
@@ -924,13 +1091,7 @@ VOID AddKernelToSubmenu (
     SubScreen = TargetLoader->me.SubScreen;
 
     BREAD_CRUMB(L"%a:  4", __func__);
-    #if REFIT_DEBUG > 0
-    MY_MUTELOGGER_SET;
-    #endif
     AddMenuEntrySpacer (&SubScreen);
-    #if REFIT_DEBUG > 0
-    MY_MUTELOGGER_OFF;
-    #endif
 
     BREAD_CRUMB(L"%a:  5", __func__);
     InitrdName = FindInitrd (FileName, Volume);
@@ -1062,7 +1223,9 @@ BOOLEAN HasSignedCounterpart (
 
     retval = FALSE;
     if (NewFile != NULL) {
-        if (FileExists(Volume->RootDir, NewFile)) {
+        if (FileExists (
+            Volume->RootDir, NewFile
+        )) {
             #if REFIT_DEBUG > 0
             ALT_LOG(1, LOG_LINE_NORMAL,
                 L"Found Signed Counterpart to '%s'",

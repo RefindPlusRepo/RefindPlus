@@ -67,7 +67,6 @@
 #include "../include/egemb_arrow_right.h"
 #include "../include/egemb_arrow_left.h"
 
-// Other menu definitions
 
 #define MENU_FUNCTION_INIT            (0)
 #define MENU_FUNCTION_CLEANUP         (1)
@@ -76,40 +75,44 @@
 #define MENU_FUNCTION_PAINT_TIMEOUT   (4)
 #define MENU_FUNCTION_PAINT_HINTS     (5)
 
+
 static CHAR16 ArrowUp[2]   = {ARROW_UP,   0};
 static CHAR16 ArrowDown[2] = {ARROW_DOWN, 0};
 static UINTN  TileSizes[2] = {144,       64};
 
-// Text and icon spacing constants.
+
+// Text/Icon Spacing Constants.
 #define TEXT_YMARGIN                  (2)
 #define TITLEICON_SPACING            (16)
 
 #define TILE_XSPACING                 (8)
 #define TILE_YSPACING                (16)
 
-// Alignment values for PaintIcon()
+// Alignment Values for PaintIcon()
 #define ALIGN_LEFT                     0
 #define ALIGN_RIGHT                    1
+
 
 EG_IMAGE *SelectionImages[2] = {NULL, NULL};
 
 EFI_EVENT *WaitList          =  NULL;
 UINT64     MainMenuLoad      =     0;
-UINTN      WaitListLength    =     0;
 UINTN      IconRowPosX       =     0;
 UINTN      IconRowPosY       =     0;
 UINTN      ToolRowPosX       =     0;
 UINTN      ToolRowPosY       =     0;
-UINTN      IconRowCount      =     0;
-UINTN      ToolRowCount      =     0;
 UINTN      IconRowItems      =     0;
+UINTN      CountRowIcons     =     0;
+UINTN      CountRowTools     =     0;
+UINTN      WaitListLength    =     0;
 
-// Pointer variables
+// Pointer Variables
 BOOLEAN PointerEnabled       = FALSE;
 BOOLEAN PointerActive        = FALSE;
 BOOLEAN DrawSelection        =  TRUE;
 
 BOOLEAN SubScreenBoot        = FALSE;
+
 
 REFIT_MENU_ENTRY MenuEntryNo = {
     L"No", TAG_RETURN,
@@ -119,6 +122,7 @@ REFIT_MENU_ENTRY MenuEntryYes = {
     L"Yes", TAG_RETURN,
     1, 0, NULL, NULL, NULL
 };
+
 
 extern CHAR16             *BlankLine;
 extern CHAR16             *VendorInfo;
@@ -157,7 +161,7 @@ VOID InitSelection (VOID) {
     UINTN      MaxAllowedSize;
 
 
-    if (!AllowGraphicsMode         ||
+    if (!AllowGraphicsMode ||
         SelectionImages[0] != NULL ||
         SelectionImages[1] != NULL
     ) {
@@ -1968,36 +1972,40 @@ VOID FreeLoaderEntry (
 
 // Tune the tools independently, retaining the original layout for zero.
 static
-UINTN ComputeToolRowPosY (
-    IN UINTN DefaultPosY
-) {
+UINTN ComputeRowPosYTools (VOID) {
     UINTN Available;
-    INTN MaxPosition;
+    UINTN DefaultPosY;
+    INTN  MaxPosition;
 
 
-    if (GlobalConfig.RowToolsTune >= 0 || ToolRowCount == 0) {
+    DefaultPosY = IconRowPosY + TileSizes[0] + TILE_YSPACING;
+    if (GlobalConfig.RowToolsTune == 0 || CountRowTools == 0) {
         return DefaultPosY;
     }
 
     // Keep the selection tile, label and timeout above the fixed hints.
-    // Reserve text space even with hidden labels: painting clears that line.
-    MaxPosition = (INTN) ScreenH - (INTN) TileSizes[1] - TILE_YSPACING
-        - 2 * (INTN) TextLineHeight();
+    // Reserve text space with hidden labels: painting clears that line.
+    MaxPosition = (INTN)(
+        ScreenH - TileSizes[1] - TILE_YSPACING - (TextLineHeight() * 2)
+    );
     if (!(GlobalConfig.HideUIFlags & HIDEUI_FLAG_HINTS)) {
-        MaxPosition -= 3 * (INTN) egGetFontHeight();
+        MaxPosition -= (egGetFontHeight() * 3);
     }
-    // On cramped screens preserve the original row separation.
-    if (MaxPosition <= 0 || DefaultPosY >= (UINTN) MaxPosition) {
+
+    // Preserve original row separation on cramped screens.
+    if (MaxPosition < 1 ||
+        MaxPosition > DefaultPosY
+    ) {
         return DefaultPosY;
     }
 
     Available = (UINTN) MaxPosition - DefaultPosY;
-    if (GlobalConfig.RowToolsTune <= -(INTN) Available) {
+    if (GlobalConfig.RowToolsTune > Available) {
         return (UINTN) MaxPosition;
     }
 
-    return DefaultPosY + (UINTN) -GlobalConfig.RowToolsTune;
-} // static UINTN ComputeToolRowPosY()
+    return DefaultPosY + (UINTN) GlobalConfig.RowToolsTune;
+} // static UINTN ComputeRowPosYTools()
 
 static
 VOID GetStateInfo (
@@ -2007,28 +2015,26 @@ VOID GetStateInfo (
     UINTN                 i;
 
     // Layout
-    IconRowCount = 0;
-    ToolRowCount = 0;
+    CountRowIcons = 0;
+    CountRowTools = 0;
     IconRowItems = 0;
 
     for (i = 0; i <= State->MaxIndex; i++) {
         if (Screen->Entries[i]->Row == 1) {
-            ToolRowCount++;
+            CountRowTools++;
         }
         else {
             IconRowItems++;
-            if (IconRowCount < State->MaxVisible) {
-                IconRowCount++;
+            if (CountRowIcons < State->MaxVisible) {
+                CountRowIcons++;
             }
         }
     } // for
 
-    IconRowPosX = (ScreenW + TILE_XSPACING - (TileSizes[0] + TILE_XSPACING) * IconRowCount) >> 1;
-    IconRowPosY = ComputeRow0PosY (TRUE);
-    ToolRowPosX = (ScreenW + TILE_XSPACING - (TileSizes[1] + TILE_XSPACING) * ToolRowCount) >> 1;
-    ToolRowPosY = ComputeToolRowPosY (
-        IconRowPosY + TileSizes[0] + TILE_YSPACING
-    );
+    IconRowPosX = (ScreenW + TILE_XSPACING - (TileSizes[0] + TILE_XSPACING) * CountRowIcons) >> 1;
+    ToolRowPosX = (ScreenW + TILE_XSPACING - (TileSizes[1] + TILE_XSPACING) * CountRowTools) >> 1;
+    IconRowPosY = ComputeRowPosYIcons();
+    ToolRowPosY = ComputeRowPosYTools();
 
 } // static VOID GetStateInfo()
 
@@ -2041,6 +2047,54 @@ VOID TextScreenHeader (
         Title
     );
 } // static VOID TextScreenHeader()
+
+static
+VOID HandleSpacer (
+    IN BOOLEAN       VetStr,
+    IN SCROLL_STATE *State
+) {
+    if (!VetStr) return;
+
+    if (State->CurrentSelection > State->PreviousSelection) {
+        UpdateScroll (State, SCROLL_LINE_DOWN);
+    }
+    else {
+        UpdateScroll (State, SCROLL_LINE_UP);
+    }
+} // static VOID HandleSpacer()
+
+VOID AddMenuEntrySpacer (
+    IN OUT REFIT_MENU_SCREEN **Screen
+) {
+    #if REFIT_DEBUG > 0
+    BOOLEAN           CheckMute = FALSE;
+    #endif
+
+    REFIT_MENU_ENTRY *MenuEntrySpacer;
+
+
+    if (Screen == NULL || *Screen == NULL) {
+        return;
+    }
+
+    MenuEntrySpacer = AllocateZeroPool (
+        sizeof (REFIT_MENU_ENTRY)
+    );
+    if (MenuEntrySpacer == NULL) {
+        return;
+    }
+
+    MenuEntrySpacer->Title = StrDuplicate (GEN_TAG);
+    MenuEntrySpacer->Tag = TAG_SPACER;
+
+    #if REFIT_DEBUG > 0
+    MY_MUTELOGGER_SET;
+    #endif
+    AddMenuEntry (*Screen, MenuEntrySpacer);
+    #if REFIT_DEBUG > 0
+    MY_MUTELOGGER_OFF;
+    #endif
+} // VOID AddMenuEntrySpacer()
 
 // Returns a constant ... Do *NOT* Free
 CHAR16 * MenuExitInfo (
@@ -2224,21 +2278,21 @@ UINTN DrawMenuScreen (
     #endif
 
     EFI_STATUS                  Status;
-    EFI_STATUS                  PointerStatus;
+    EFI_STATUS                  StatusP;
     BOOLEAN                     Rotated;
     BOOLEAN                     IsMainMenu;
     BOOLEAN                     HaveTimeout;
     BOOLEAN                     UserKeyScan;
     BOOLEAN                     UserKeyPress;
     BOOLEAN                     WaitForRelease;
+    INTN                        TimePostKeyPress;
     INTN                        TimeoutCountdown;
-    INTN                        TimeSinceKeystroke;
+    INTN                        ShortcutEntry;
     INTN                        PreviousTime;
     INTN                        CurrentTime;
-    INTN                        ShortcutEntry;
     UINTN                       ElapsCount;
-    UINTN                       Input;
     UINTN                       Item;
+    UINTN                       Input;
     UINTN                       MenuExit;
     UINT64                      MenuExitNumb;
     UINT64                      MenuExitGate;
@@ -2281,12 +2335,13 @@ UINTN DrawMenuScreen (
     StyleFunc (Screen, &State, MENU_FUNCTION_INIT, NULL);
     IdentifyRows (&State, Screen);
 
-    // Override the starting selection with the default index, if any
-    if (*DefaultEntryIndex == 9999) {
+    // Override the starting selection
+    // with the default index, if any
+    if (*DefaultEntryIndex >= 9999) {
         *DefaultEntryIndex = State.MaxIndex;
     }
 
-    if (*DefaultEntryIndex >= 0           &&
+    if (*DefaultEntryIndex >= 0  &&
         *DefaultEntryIndex <= State.MaxIndex
     ) {
         State.CurrentSelection = *DefaultEntryIndex;
@@ -2431,7 +2486,7 @@ UINTN DrawMenuScreen (
     #endif
 
     PreviousTime                         =    -1;
-    TimeSinceKeystroke                   =     0;
+    TimePostKeyPress                     =     0;
     UserKeyPress = UserKeyScan = Rotated = FALSE;
     while (MenuExit == MENU_EXIT_ZERO) {
         // Update the screen
@@ -2505,26 +2560,22 @@ UINTN DrawMenuScreen (
         }
 
         // Read keypress or pointer event
-        //   (wait for them if applicable)
+        //  (wait for them if applicable)
         if (!PointerEnabled) {
-            PointerStatus = EFI_NOT_READY;
+            StatusP = EFI_NOT_READY;
         }
         else {
-            PointerStatus = pdUpdateState();
+            StatusP = pdUpdateState();
         }
 
-        Status = REFIT_CALL_2_WRAPPER(
-            gST->ConIn->ReadKeyStroke,
-            gST->ConIn, &key
-        );
         if (!EFI_ERROR(Status)) {
-            PointerActive      = FALSE;
-            DrawSelection      =  TRUE;
-            TimeSinceKeystroke =     0;
+            PointerActive    = FALSE;
+            DrawSelection    =  TRUE;
+            TimePostKeyPress =     0;
         }
-        else if (!EFI_ERROR(PointerStatus)) {
-            PointerActive      = TRUE;
-            TimeSinceKeystroke =    0;
+        else if (!EFI_ERROR(StatusP)) {
+            PointerActive    = TRUE;
+            TimePostKeyPress =    0;
 
             if (pdGetState().Press &&
                 StyleFunc != MainMenuStyle
@@ -2532,7 +2583,15 @@ UINTN DrawMenuScreen (
                 // Exit submenus on pointer click.
                 // Returns to main menu by default.
                 MenuExit = MENU_EXIT_ENTER;
-                UserKeyPress = TRUE;
+                BlockRescan        = FALSE;
+                UserKeyPress        = TRUE;
+
+                // Log Pointer Event
+                #if REFIT_DEBUG > 0
+                ALT_LOG(1, LOG_LINE_NORMAL,
+                    L"Process Pointer Event ... Press"
+                );
+                #endif
 
                 break;
             }
@@ -2566,7 +2625,7 @@ UINTN DrawMenuScreen (
                 if (Input == INPUT_KEY ||
                     Input == INPUT_POINTER
                 ) {
-                    TimeSinceKeystroke = 0;
+                    TimePostKeyPress = 0;
                     continue;
                 }
 
@@ -2575,7 +2634,7 @@ UINTN DrawMenuScreen (
                     ElapsCount = 10;
                 }
 
-                TimeSinceKeystroke += ElapsCount;
+                TimePostKeyPress += ElapsCount;
                 if (HaveTimeout) {
                     TimeoutCountdown = (
                         TimeoutCountdown > ElapsCount
@@ -2583,13 +2642,13 @@ UINTN DrawMenuScreen (
                 }
                 else {
                     if (GlobalConfig.ScreensaverTime > 0 &&
-                        TimeSinceKeystroke > (
+                        TimePostKeyPress > (
                             GlobalConfig.ScreensaverTime * 10
                         )
                     ) {
                         SaveScreen();
-                        State.PaintAll     = TRUE;
-                        TimeSinceKeystroke =    0;
+                        State.PaintAll   = TRUE;
+                        TimePostKeyPress =    0;
 
                         if (!AllowGraphicsMode) {
                             TextScreenHeader (
@@ -2638,6 +2697,7 @@ UINTN DrawMenuScreen (
                 case SCAN_ESC:                 MenuExit = MENU_EXIT_ESCAPE    ; break;
                 case SCAN_DELETE:              MenuExit = MENU_EXIT_HIDE      ; break;
                 case 0x0016: if (EjectMedia()) MenuExit = MENU_EXIT_ESCAPE    ; break; // F12
+                default:                                                        break;
             } // switch
 
             switch (key.UnicodeChar) {
@@ -2660,6 +2720,7 @@ UINTN DrawMenuScreen (
                     if (ShortcutEntry >= 0) {
                         State.CurrentSelection = ShortcutEntry;
                         MenuExit = MENU_EXIT_ENTER;
+                        UserKeyScan = TRUE;
                     }
 
                     break;
@@ -2675,6 +2736,7 @@ UINTN DrawMenuScreen (
                 case SCAN_LEFT:
                 case SCAN_DOWN:
                 case SCAN_RIGHT: UserKeyPress = TRUE;
+                default:                       break;
             } // switch
 
             // Flag 'UserKeyScan' on Detecting Some Inputs
@@ -2687,6 +2749,7 @@ UINTN DrawMenuScreen (
                 case ' ':
                 case '+':
                 case '-': UserKeyScan = TRUE;
+                default:               break;
             } // switch
 
             #if REFIT_DEBUG > 0
@@ -2701,6 +2764,7 @@ UINTN DrawMenuScreen (
                     case '+':                  KeyTxt = L"INFER_DETAILS     Key: '+' (Plus)"      ; break;
                     case '-':                  KeyTxt = L"INFER_REMOVE      Key: '-' (Minus)"     ; break;
                     case '\\':                 KeyTxt = L"SCREENSHOT        Key: '\\' (BackSlash)"; break;
+                    default:                                                                        break;
                 } // switch
             }
             ALT_LOG(1, LOG_LINE_NORMAL,
@@ -3317,6 +3381,14 @@ VOID GraphicsMenuStyle (
             }
 
         break;
+        case MENU_FUNCTION_PAINT_TIMEOUT:
+            DrawText (
+                ParamText,
+                FALSE, LineWidth,
+                EntriesPosX, TimeoutPosY
+            );
+
+        break;
         case MENU_FUNCTION_PAINT_ALL:
             ComputeSubScreenWindowSize (
                 Screen, State,
@@ -3397,8 +3469,11 @@ VOID GraphicsMenuStyle (
         break;
         case MENU_FUNCTION_PAINT_SELECTION:
             // Redraw Selection Cursor
+            VetStr = MyStriCmp (
+                Screen->Entries[State->PreviousSelection]->Title, GEN_TAG
+            );
             DrawText (
-                Screen->Entries[State->PreviousSelection]->Title,
+                (!VetStr) ? Screen->Entries[State->PreviousSelection]->Title : L"",
                 FALSE, LineWidth,
                 EntriesPosX,
                 EntriesPosY + State->PreviousSelection * TextLineHeight()
@@ -3407,20 +3482,7 @@ VOID GraphicsMenuStyle (
             VetStr = MyStriCmp (
                 Screen->Entries[State->CurrentSelection]->Title, GEN_TAG
             );
-            if (VetStr) {
-                if (State->CurrentSelection > State->PreviousSelection) {
-                    if (State->CurrentSelection < State->MaxIndex) {
-                        State->CurrentSelection += 1;
-                    }
-                }
-                else {
-                    if (State->CurrentSelection < State->PreviousSelection) {
-                        if (State->CurrentSelection > 0) {
-                            State->CurrentSelection -= 1;
-                        }
-                    }
-                }
-            }
+            HandleSpacer (VetStr, State);
 
             // DA-TAG: IMPORTANT ... Deliberate/Required
             VetStr = MyStriCmp (
@@ -3428,25 +3490,27 @@ VOID GraphicsMenuStyle (
             );
             DrawText (
                 (!VetStr) ? Screen->Entries[State->CurrentSelection]->Title : L"",
-                (!VetStr) ? TRUE : FALSE,
-                LineWidth,
+                (!VetStr) ? TRUE : FALSE, LineWidth,
                 EntriesPosX,
                 EntriesPosY + (TextLineHeight() * State->CurrentSelection)
             );
-
-        break;
-        case MENU_FUNCTION_PAINT_TIMEOUT:
-            DrawText (
-                ParamText,
-                FALSE, LineWidth,
-                EntriesPosX, TimeoutPosY
-            );
-
-        break;
+            if (VetStr) {
+                HandleSpacer (VetStr, State);
+                if (!MyStriCmp (
+                    ParamText, GEN_TAG
+                )) {
+                    GraphicsMenuStyle (
+                        Screen, State,
+                        MENU_FUNCTION_PAINT_SELECTION,
+                        GEN_TAG // To Avoid Stuck Loop
+                    );
+                }
+            }
     } // switch
 } // VOID GraphicsMenuStyle()
 
-UINTN ComputeRow0PosY (
+static
+UINTN ComputeRowPosYIconsEx (
     IN BOOLEAN ApplyOffset
 ) {
     UINTN Row0PosY;
@@ -3489,7 +3553,15 @@ UINTN ComputeRow0PosY (
 
     // Return Row Position
     return Row0PosY;
-} // UINTN ComputeRow0PosY()
+} // static UINTN ComputeRowPosYIconsEx()
+
+UINTN ComputeRowPosYIcons (VOID) {
+    return ComputeRowPosYIconsEx (TRUE);
+} // UINTN ComputeRowPosYIcons()
+
+UINTN GetRow0PixelY (VOID) {
+    return ComputeRowPosYIconsEx (FALSE) / 2;
+} // UINTN GetRow0PixelY()
 
 // Display Main Menu in Graphics Mode
 VOID MainMenuStyle (
@@ -3532,7 +3604,7 @@ VOID MainMenuStyle (
             row1PosY     =   ToolRowPosY;
 
             textPosY = (
-                ToolRowCount == 0
+                CountRowTools == 0
             ) ? row1PosY : row1PosY + TileSizes[1] + TILE_YSPACING;
 
             itemPosX = AllocatePool (

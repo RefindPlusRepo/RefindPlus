@@ -55,7 +55,7 @@ jobs:
           token: ${{ steps.app-token.outputs.token }}
           releases-only: true
 
-      # ── Comment Variants ──────────────────────────────────────────
+      # Comment Variants
       - name: Create comment (more_info=Yes, note)
         if: |
           github.event.inputs.show_more_info == 'Yes' &&
@@ -129,7 +129,7 @@ jobs:
           } > /tmp/comment-body.md
           gh issue comment "$ISSUE_NUMBER" --body-file /tmp/comment-body.md
 
-      # ── Label Management ──────────────────────────────────────────
+      # Label Management
       - name: Add Queries label
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}

@@ -27,13 +27,14 @@
 #define MAX_BADRAM_PAGES_NORM 0x040000   // ~1.0GB (  262,144 Pages @ 4k Each)
 #define MAX_BADRAM_PAGES_FAST 0x100000   // ~4.0GB (1,048,576 Pages @ 4k Each)
 
-// Maximum valid page-aligned physical address (64-bit ceiling minus one page).
-// Addresses at/below this address are typically safe to pass to AllocatePages.
-#define MAX_PHYSICAL_ADDRESS  0xfffffffffffff000ULL
+// Highest page-aligned address reachable on this build.
+// 0xfffffffffffff000 on 64-bit and 0xfffff000 on 32-bit.
+// Addresses at/below are typically safe for AllocatePages.
+#define MAX_PHYSICAL_ADDRESS  ((UINT64) MAX_UINTN & ~(UINT64) 0xfff)
 
 // Maximum number of physical regions.
 // Required to control runaway setups.
-#define MAX_BADRAM_REGIONS    20
+#define MAX_BADRAM_REGIONS    24
 
 // Maximum number of memory pages set.
 // Required to control runaway setups.
@@ -194,7 +195,11 @@ EFI_STATUS GetMemMapBuffer (
             *MapTheMemory, &MapKey,
             DescriptorSize, &DescriptorVersion
         );
-        if (!EFI_ERROR(Status) || Status != EFI_BUFFER_TOO_SMALL) break;
+        if (!EFI_ERROR(Status) ||
+            Status != EFI_BUFFER_TOO_SMALL
+        ) {
+            break;
+        }
 
         MY_FREE_POOL(*MapTheMemory);
     } // for INTN i
@@ -238,7 +243,7 @@ BOOLEAN IsPageUsed (
         (UINT8 *) MemoryMapEntry < (
             (UINT8 *) PageMemoryMap + MemoryMapSize
         );
-        MemoryMapEntry = (EFI_MEMORY_DESCRIPTOR *) (
+        MemoryMapEntry = (EFI_MEMORY_DESCRIPTOR *)(
             (UINT8 *) MemoryMapEntry + DescriptorSize
         )
     ) {
@@ -270,7 +275,7 @@ BOOLEAN ProbePage (
 
 
     Fix   = FALSE;
-    Ptr   = (UINT64 *) TheAddress;
+    Ptr   = (UINT64 *)(UINTN) TheAddress;
     Pages = EFI_PAGE_SIZE / sizeof (UINT64);
     Data1 = 0x5555555555555555ULL; // 0101... bit pattern.
     Data2 = 0xAAAAAAAAAAAAAAAAULL; // 1010... bit pattern (Data1 Toggle).
@@ -313,7 +318,7 @@ EFI_MEMORY_TYPE GetAddressMemType (
     UINTN                  MemoryMapSize,
     UINTN                  DescriptorSize
 ) {
-    UINTN                  SizeTotalPages;
+    UINT64                 SizeTotalBytes;
     EFI_MEMORY_DESCRIPTOR *MemoryMapEntry;
 
 
@@ -321,19 +326,19 @@ EFI_MEMORY_TYPE GetAddressMemType (
         (UINT8 *) MemoryMapEntry < (
             (UINT8 *) AddrMemoryMap + MemoryMapSize
         );
-        MemoryMapEntry = (EFI_MEMORY_DESCRIPTOR *) (
+        MemoryMapEntry = (EFI_MEMORY_DESCRIPTOR *)(
             (UINT8 *) MemoryMapEntry + DescriptorSize
         )
     ) {
-        SizeTotalPages   = MemoryMapEntry->NumberOfPages  * EFI_PAGE_SIZE;
+        SizeTotalBytes   = MemoryMapEntry->NumberOfPages * EFI_PAGE_SIZE;
         if (PageAddress >= MemoryMapEntry->PhysicalStart &&
-            PageAddress < (MemoryMapEntry->PhysicalStart  + SizeTotalPages)
+            PageAddress < (MemoryMapEntry->PhysicalStart + SizeTotalBytes)
         ) {
             return MemoryMapEntry->Type;
         }
     } // for
 
-    // Return non-qualifying type if unknown type.
+    // Return non-qualifying type if type is unknown.
     return EfiReservedMemoryType;
 } // static EFI_MEMORY_TYPE GetAddressMemType()
 
@@ -380,7 +385,7 @@ EFI_STATUS AddBadRange (
     OUR_MSG_L00((
         OUR_MSG_STR(
             "Potential BadRAM Range:   - Cache AutoScan Range %02d:- '%r'\n"
-        ), RangeTally, Status
+        ), (UINT32) RangeTally, Status
     ));
 
     return Status;
@@ -403,7 +408,9 @@ EFI_STATUS AutoScanRam (
     UINTN                  ListSize, i;
     UINTN                  AbortCache;
     UINTN                  SeenRanges;
-    UINTN                  TempNumber;
+    UINT64                 TempNumber;
+    UINT64                 PageLimit;
+    UINT64                 ScanLimit;
     CHAR16                *FlagCache;
     CHAR16                *FlagError;
     BOOLEAN                GoodProbe;
@@ -435,20 +442,34 @@ EFI_STATUS AutoScanRam (
         (UINT8 *) MemoryMapEntry < (
             (UINT8 *) AutoMemoryMap + MemoryMapSize
         );
-        MemoryMapEntry = (EFI_MEMORY_DESCRIPTOR *) (
+        MemoryMapEntry = (EFI_MEMORY_DESCRIPTOR *)(
             (UINT8 *) MemoryMapEntry + DescriptorSize
         )
     ) { // Outer Loop
+        if (MemoryMapEntry->PhysicalStart > MAX_PHYSICAL_ADDRESS) {
+            // Unreachable on this build.
+            continue; // Outer Loop
+        }
+
         if (MemoryMapEntry->Type != EfiConventionalMemory) {
             // Only consider EfiConventionalMemory.
             // Basically avoid probing other types.
             continue; // Outer Loop
         }
 
-        for (i = 0; i < MemoryMapEntry->NumberOfPages; i++) { // Inner Loop 1
+        // Clamp descriptors straddling the reachable limit.
+        // Safe as PhysicalStart <= MAX_PHYSICAL_ADDRESS here.
+        PageLimit = ((
+            MAX_PHYSICAL_ADDRESS - MemoryMapEntry->PhysicalStart
+        ) / EFI_PAGE_SIZE) + 1;
+        ScanLimit = (
+            MemoryMapEntry->NumberOfPages <= PageLimit
+        ) ? MemoryMapEntry->NumberOfPages :  PageLimit;
+
+        for (i = 0; i < ScanLimit; i++) { // Inner Loop 1
             Status = EFI_NOT_READY;
             PageAddress = MemoryMapEntry->PhysicalStart + (
-                i * EFI_PAGE_SIZE
+                (UINT64) i * EFI_PAGE_SIZE
             );
             if (PageAddress == 0) {
                 // Firmware Restricted on x86.
@@ -459,6 +480,7 @@ EFI_STATUS AutoScanRam (
 
             if (PageAddress > MAX_PHYSICAL_ADDRESS) {
                 // Beyond Limits ... Skip.
+                // Safeguard only. Clamped above.
                 Status = EFI_BAD_BUFFER_SIZE;
                 if (VetState (XState)) {
                     XState = Status;
@@ -622,12 +644,12 @@ EFI_STATUS AutoScanRam (
                 break; // Outer Loop
             }
 
-            do { // Inner Loop 1B
+            do { // Inner Loop 2
                 if (!GotStatus      &&
                     FixAutoScanMode == 8
                 ) {
                     SeenRanges--;
-                    break; // Inner Loop 1B
+                    break; // Inner Loop 2
                 }
 
                 // Add Range to Cache.
@@ -654,7 +676,7 @@ EFI_STATUS AutoScanRam (
                     // Unlikely to Happen.
                     Status = EFI_BAD_BUFFER_SIZE;
                 }
-            } while (0); // This 'loop' only runs once - Inner Loop 1B
+            } while (0); // This 'loop' only runs once - Inner Loop 2
 
             if (SyncState (XState, Status)) {
                 XState = Status;
@@ -842,7 +864,7 @@ EFI_STATUS HandleRange (
             // is in use, or non-qualifying, before acting.
             for (i = 0; i < FixPageCount; i++) { // Inner Loop 1
                 ScanAddress = StartAddress + (
-                    i * EFI_PAGE_SIZE
+                    (UINT64) i * EFI_PAGE_SIZE
                 );
 
                 GotUsedPages = IsPageUsed (
@@ -862,7 +884,7 @@ EFI_STATUS HandleRange (
 
             for (i = 0; i < FixPageCount; i++) { // Inner Loop 2
                 PageAddress = StartAddress + (
-                    i * EFI_PAGE_SIZE
+                    (UINT64) i * EFI_PAGE_SIZE
                 );
 
                 Status = (
@@ -910,7 +932,7 @@ EFI_STATUS HandleRange (
         // FixPageMode == 2 || 3 || 6 || 7
         for (i = 0; i < FixPageCount; i++) { // Inner Loop 3
             PageAddress = StartAddress + (
-                i * EFI_PAGE_SIZE
+                (UINT64) i * EFI_PAGE_SIZE
             );
 
             if (FixPageMode == 2) {
@@ -983,16 +1005,15 @@ EFI_STATUS ManageBadRam (
     EFI_STATUS             Status;
     EFI_STATUS             XState;
     INTN                   OrigMode;
-    UINTN                  SizeBound;
-    UINTN                  TempNumber;
-    UINTN                  NumPages, i;
+    UINTN                  SizeBound, i;
     CHAR16                *TheFixList;
     CHAR16                *CachedList;
     CHAR16                *VersionTag;
     CHAR16                *AddressDuo;
     CHAR16                *AddressOne;
     CHAR16                *AddressTwo;  // Do *NOT* Free (mid-buf pointer into AddressDuo)
-    UINT64                 SizeBytes;
+    UINT64                 TempNumber;
+    UINT64                 PageCount;
     UINT64                 SizeLimit;
     BOOLEAN                ListBreak;
     BOOLEAN                TempCheck;
@@ -1267,7 +1288,7 @@ EFI_STATUS ManageBadRam (
                     "%s BadRAM Ranges: Handling %02d of %02d"
                 ),
                 (ManualMode) ? L"User Defined" : L"Self Derived",
-                i, RangeCount
+                (UINT32) i, (UINT32) RangeCount
             ));
 
             do { // Inner Loop 2A 1
@@ -1439,7 +1460,7 @@ EFI_STATUS ManageBadRam (
                 // Convert physical addresses to page numbers to derive the total number of pages.
                 TopBadRAM /=  EFI_PAGE_SIZE;                 // Convert Top Address to Page Number.
                 EndBadRAM /=  EFI_PAGE_SIZE;                 // Convert End Address to Page Number.
-                NumPages   = (EndBadRAM - TopBadRAM) + 1;    // Determine the Total Number of Pages.
+                PageCount  = (EndBadRAM - TopBadRAM) + 1;    // Determine the Total Number of Pages.
                 TopBadRAM *=  EFI_PAGE_SIZE;                 // Convert Page Number Back to Address.
 
 
@@ -1522,7 +1543,7 @@ EFI_STATUS ManageBadRam (
                     !OurWide
                 ) ? MAX_BADRAM_PAGES_NORM : MAX_BADRAM_PAGES_FAST;
 
-                if (NumPages > SizeBound) {
+                if (PageCount > SizeBound) {
                     if (VetState (XState)) {
                         XState = EFI_BAD_BUFFER_SIZE;
 
@@ -1545,8 +1566,11 @@ EFI_STATUS ManageBadRam (
                     break; // Inner Loop 2A 1
                 }
 
-                SizeBytes = (UINT64) NumPages * EFI_PAGE_SIZE;
-                if (SizeBytes > (MAX_PHYSICAL_ADDRESS - TopBadRAM)) {
+                // Redundant with the 'EndBadRAM > MAX_MEMORY_PAGES' check above.
+                // Retained as safeguard with the boundary aligned to that check.
+                if (PageCount > (
+                    (MAX_MEMORY_PAGES - (TopBadRAM / EFI_PAGE_SIZE)) + 1
+                )) {
                     if (VetState (XState)) {
                         XState = EFI_BAD_BUFFER_SIZE;
 
@@ -1571,7 +1595,7 @@ EFI_STATUS ManageBadRam (
                 #endif
 
                 Status = HandleRange (
-                    TopBadRAM, NumPages,
+                    TopBadRAM, (UINTN) PageCount,
                     OurMode, OurWide
                 );
                 if (!VetState (XState)) break; // Inner Loop 2A 1
@@ -1685,7 +1709,7 @@ EFI_STATUS ManageBadRam (
 
         LOG_MSG("%s      * Current Settings:", OffsetNext);
         LOG_MSG("%s          - badram_tag_mode:- '%d'", OffsetNext, OrigMode);
-        LOG_MSG("%s          - badram_tag_wide:- ", OffsetNext);
+        LOG_MSG("%s          - badram_tag_qwik:- ", OffsetNext);
         if (OrigMode == 1) {
             LOG_MSG("'N/A'");
         }

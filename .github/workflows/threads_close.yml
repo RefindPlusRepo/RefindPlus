@@ -40,7 +40,7 @@ jobs:
           private-key: ${{ secrets.APP_PRIVATE_KEY }}
 
       - name: Repository Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Handle Rate Limits
         uses: ./.github/actions/handle-rate-limits
@@ -48,7 +48,7 @@ jobs:
           token: ${{ steps.app-token.outputs.token }}
 
       - name: Handle Cancelled/Duplicate/Invalid/Wierd/Not-Planned Issues
-        uses: actions/stale@v10
+        uses: actions/stale@v11
         with:
           ignore-updates: true
           close-issue-reason: 'completed'
@@ -67,7 +67,7 @@ jobs:
           token: ${{ steps.app-token.outputs.token }}
 
       - name: Handle Incomplete Issues
-        uses: actions/stale@v10
+        uses: actions/stale@v11
         with:
           ignore-updates: false
           close-issue-reason: 'completed'
@@ -90,7 +90,7 @@ jobs:
           token: ${{ steps.app-token.outputs.token }}
 
       - name: Handle No-Response Issues
-        uses: actions/stale@v10
+        uses: actions/stale@v11
         with:
           ignore-updates: false
           close-issue-reason: 'completed'
@@ -114,7 +114,7 @@ jobs:
           token: ${{ steps.app-token.outputs.token }}
 
       - name: Catchall Closer
-        uses: actions/stale@v10
+        uses: actions/stale@v11
         with:
           ignore-updates: false
           close-issue-reason: 'completed'
@@ -150,7 +150,7 @@ jobs:
           private-key: ${{ secrets.APP_PRIVATE_KEY }}
 
       - name: Repository Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Handle Rate Limits
         uses: ./.github/actions/handle-rate-limits

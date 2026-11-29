@@ -112,7 +112,7 @@ jobs:
           private-key: ${{ secrets.APP_PRIVATE_KEY }}
 
       # Set NodeJS Up - https://github.com/actions/setup-node
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
 
@@ -168,7 +168,7 @@ jobs:
 
   # Add Labels
   add_label_user_open_drop2:
-    name: Drop for Ignored Logs
+    name: Drop for Forgotten Details
     needs: [add_label_user_open_drop1]
     runs-on: ubuntu-latest
 
@@ -177,7 +177,8 @@ jobs:
       github.event.action == 'opened' &&
       github.actor != 'dakanji' &&
       github.actor != 'refindplusrepo[bot]' &&
-      contains(github.event.issue.body, 'DEBUG_LOGS_NOT_PROVIDED - disregarding_guidance_given')
+      contains(github.event.issue.body, 'No_Idea and/or Forgotten_Details') &&
+      !contains(github.event.issue.body, 'Unofficially Modified Code Build')
     env:
       GH_REPO: ${{ github.repository }}
       ISSUE_NUMBER: ${{ github.event.issue.number }}
@@ -194,7 +195,7 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
           cat <<'EOF' > comment-body.md
-          Issues without debug logs cannot be looked into at this time.
+          Kindly only raise issues after properly noting details.
 
           Thank you.
           EOF
@@ -220,7 +221,7 @@ jobs:
 
   # Add Labels
   add_label_user_open_drop3:
-    name: Drop for Ignored Tests
+    name: Drop for Ignored Logs
     needs: [add_label_user_open_drop2]
     runs-on: ubuntu-latest
 
@@ -229,7 +230,64 @@ jobs:
       github.event.action == 'opened' &&
       github.actor != 'dakanji' &&
       github.actor != 'refindplusrepo[bot]' &&
-      contains(github.event.issue.body, 'SUGGESTED_TESTS_IGNORED despite applicable_item')
+      contains(github.event.issue.body, 'DEBUG_LOGS_NOT_PROVIDED - disregarding_guidance_given') &&
+      !contains(github.event.issue.body, 'Unofficially Modified Code Build') &&
+      !contains(github.event.issue.body, 'No_Idea and/or Forgotten_Details')
+    env:
+      GH_REPO: ${{ github.repository }}
+      ISSUE_NUMBER: ${{ github.event.issue.number }}
+    steps:
+      - id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+
+      # Add Comment
+      - name: Add Comment
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          cat <<'EOF' > comment-body.md
+          Issues raised without debug logs cannot be looked into at this time.
+
+          Thank you.
+          EOF
+          gh issue comment "$ISSUE_NUMBER" --body-file comment-body.md
+
+      # Add 'Dropped' Label
+      - name: Add Dropped Label
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: gh issue edit "$ISSUE_NUMBER" --add-label 'Dropped'
+
+      # Close Issue
+      - name: Close Issue
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: gh issue close "$ISSUE_NUMBER" --reason "not planned"
+
+      # Lock Issue
+      - name: Lock Issue
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: gh issue lock "$ISSUE_NUMBER"
+
+  # Add Labels
+  add_label_user_open_drop4:
+    name: Drop for Ignored Tests
+    needs: [add_label_user_open_drop3]
+    runs-on: ubuntu-latest
+
+    if: |
+      !failure() &&
+      github.event.action == 'opened' &&
+      github.actor != 'dakanji' &&
+      github.actor != 'refindplusrepo[bot]' &&
+      contains(github.event.issue.body, 'SUGGESTED_TESTS_IGNORED despite applicable_item') &&
+      !contains(github.event.issue.body, 'Unofficially Modified Code Build') &&
+      !contains(github.event.issue.body, 'No_Idea and/or Forgotten_Details') &&
+      !contains(github.event.issue.body, 'DEBUG_LOGS_NOT_PROVIDED - disregarding_guidance_given')
     env:
       GH_REPO: ${{ github.repository }}
       ISSUE_NUMBER: ${{ github.event.issue.number }}
@@ -270,59 +328,6 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: gh issue lock "$ISSUE_NUMBER"
 
-  # Add Labels
-  add_label_user_open_drop4:
-    name: Drop for Forgotten Details
-    needs: [add_label_user_open_drop3]
-    runs-on: ubuntu-latest
-
-    if: |
-      !failure() &&
-      github.event.action == 'opened' &&
-      github.actor != 'dakanji' &&
-      github.actor != 'refindplusrepo[bot]' &&
-      contains(github.event.issue.body, 'No_Idea and/or Forgotten_Details') &&
-      !contains(github.event.issue.body, 'DEBUG_LOGS_NOT_PROVIDED - disregarding_guidance_given')
-    env:
-      GH_REPO: ${{ github.repository }}
-      ISSUE_NUMBER: ${{ github.event.issue.number }}
-    steps:
-      - id: app-token
-        uses: actions/create-github-app-token@v3
-        with:
-          client-id: ${{ vars.APP_ID }}
-          private-key: ${{ secrets.APP_PRIVATE_KEY }}
-
-      # Add Comment
-      - name: Add Comment
-        env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
-        run: |
-          cat <<'EOF' > comment-body.md
-          Kindly only raise issues after properly noting key details.
-
-          Thank you.
-          EOF
-          gh issue comment "$ISSUE_NUMBER" --body-file comment-body.md
-
-      # Add 'Dropped' Label
-      - name: Add Dropped Label
-        env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
-        run: gh issue edit "$ISSUE_NUMBER" --add-label 'Dropped'
-
-      # Close Issue
-      - name: Close Issue
-        env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
-        run: gh issue close "$ISSUE_NUMBER" --reason "not planned"
-
-      # Lock Issue
-      - name: Lock Issue
-        env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
-        run: gh issue lock "$ISSUE_NUMBER"
-
   add_label_user_outdated:
     name: Handle Outdated Version
     needs: [add_label_user_open_drop4]
@@ -334,7 +339,9 @@ jobs:
       github.actor != 'dakanji' &&
       github.actor != 'refindplusrepo[bot]' &&
       contains(github.event.issue.body, 'Official Older Released Version') &&
+      !contains(github.event.issue.body, 'Unofficially Modified Code Build') &&
       !contains(github.event.issue.body, 'No_Idea and/or Forgotten_Details') &&
+      !contains(github.event.issue.body, 'SUGGESTED_TESTS_IGNORED despite applicable_item') &&
       !contains(github.event.issue.body, 'DEBUG_LOGS_NOT_PROVIDED - disregarding_guidance_given')
     env:
       GH_REPO: ${{ github.repository }}
@@ -424,7 +431,7 @@ jobs:
 
       # Set NodeJS Up - https://github.com/actions/setup-node
       - id: chatbot_3_1
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: 24
 
@@ -559,7 +566,8 @@ jobs:
       !contains(github.event.issue.body, 'Official Older Released Version') &&
       !contains(github.event.issue.body, 'Unofficially Modified Code Build') &&
       !contains(github.event.issue.body, 'No_Idea and/or Forgotten_Details') &&
-      !contains(github.event.issue.body, 'SUGGESTED_TESTS_IGNORED despite applicable_item')
+      !contains(github.event.issue.body, 'SUGGESTED_TESTS_IGNORED despite applicable_item') &&
+      !contains(github.event.issue.body, 'DEBUG_LOGS_NOT_PROVIDED - disregarding_guidance_given')
     steps:
       - id: app-token
         uses: actions/create-github-app-token@v3

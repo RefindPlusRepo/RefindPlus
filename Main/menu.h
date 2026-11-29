@@ -142,6 +142,9 @@ VOID FreeMenuScreen (
 VOID FreeMenuEntry (
     IN OUT REFIT_MENU_ENTRY **Entry
 );
+VOID AddMenuEntrySpacer (
+    IN OUT REFIT_MENU_SCREEN **Screen
+);
 VOID AddMenuEntry (
     IN REFIT_MENU_SCREEN *Screen,
     IN REFIT_MENU_ENTRY  *Entry
@@ -189,9 +192,8 @@ VOID LogExit (
 );
 #endif
 
-UINTN ComputeRow0PosY (
-    IN BOOLEAN ApplyOffset
-);
+UINTN GetRow0PixelY (VOID);
+UINTN ComputeRowPosYIcons (VOID);
 UINTN WaitForInput (
     IN UINTN Timeout
 );

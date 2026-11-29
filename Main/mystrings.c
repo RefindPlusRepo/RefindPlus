@@ -1,12 +1,12 @@
-/*
- * Main/mystrings.c
- * String-manipulation functions
- *
- * Copyright (c) 2012-2020 Roderick W. Smith
- *
- * Distributed under the terms of the GNU General Public License (GPL)
- * version 3 (GPLv3), or (at your option) any later version.
- */
+/**
+** Main/mystrings.c
+** String-manipulation functions
+**
+** Copyright (c) 2012-2020 Roderick W. Smith
+**
+** Distributed under the terms of the GNU General Public License (GPL)
+** version 3 (GPLv3), or (at your option) any later version.
+**/
 /**
 ** Modified for RefindPlus
 ** Copyright (c) 2020-2026 Dayo Akanji (sf.net/u/dakanji/profile)
@@ -22,6 +22,166 @@
 #define MAX_WORD_LEN    (64)
 
 BOOLEAN NestedStrStr = FALSE;
+
+BOOLEAN HasWhitespace (
+    IN CHAR16 Char
+) {
+    return (Char == L' ' || Char == L'\t');
+} // BOOLEAN HasWhitespace()
+
+CHAR16 * StrTrimLeft (
+    IN CHAR16 *Text
+) {
+    BOOLEAN    Check;
+
+
+    if (Text == NULL) {
+        return NULL;
+    }
+
+    while (1) {
+        Check = HasWhitespace (*Text);
+        if (!Check) break;
+
+        Text++;
+    } // while {Infinite}
+
+    return Text;
+} // CHAR16 * StrTrimLeft()
+
+VOID StrTrimRight (
+    IN OUT CHAR16 *Text
+) {
+    UINTN          Length;
+    BOOLEAN        Check;
+
+
+    if (Text == NULL) {
+        return;
+    }
+
+    Length = StrLen (Text);
+    while (Length > 0) {
+        Check = HasWhitespace (
+            Text[Length - 1]
+        );
+        if (!Check) break;
+
+        Length--;
+        Text[Length] = L'\0';
+    } // while
+} // VOID StrTrimRight()
+
+CHAR16 * StrTrimDup (
+    IN CHAR16 *Value
+) {
+    CHAR16    *ValueCopy;
+
+
+    if (Value != NULL) {
+        Value = StrTrimLeft (Value);
+    }
+    if (Value == NULL) {
+        return NULL;
+    }
+
+    StrTrimRight (Value);
+
+    ValueCopy = (
+        Value[0] != L'\0'
+    ) ? StrDuplicate (
+        Value
+    ) : NULL;
+
+    return ValueCopy;
+} // CHAR16 * StrTrimDup()
+
+VOID StripBeyond (
+    IN OUT CHAR16 *Text
+) {
+    UINTN          Current;
+    UINTN          Length;
+    BOOLEAN        Check;
+
+
+    if (Text == NULL) {
+        return;
+    }
+
+    StrTrimLeft (Text);
+
+    Current = 0;
+    Length = StrLen (Text);
+    while (Length > Current) {
+        Check = HasWhitespace (
+            Text[Current]
+        );
+        if (Check) {
+            Text[Current] = L'\0';
+            break;
+        }
+
+        Current++;
+    } // while
+} // VOID StripBeyond()
+
+CHAR16 * StrNormalizePath (
+    IN CHAR16  *Path,
+    IN BOOLEAN  AddLeadingSlash
+) {
+    CHAR16     *NormPath;
+    CHAR16     *TempPath;
+
+
+    if (Path == NULL) {
+        return NULL;
+    }
+
+    NormPath = StrTrimDup (Path);
+    if (NormPath == NULL) {
+        return NULL;
+    }
+
+    CleanUpPathNameSlashes (NormPath);
+
+    if (AddLeadingSlash && NormPath[0] != L'\\') {
+        TempPath = PoolPrint (L"\\%s", NormPath);
+        MY_FREE_POOL(NormPath);
+        NormPath = TempPath;
+    }
+
+    return NormPath;
+} // CHAR16 * StrNormalizePath()
+
+CHAR16 * StrComparePathCopy (
+    IN CHAR16 *Path
+) {
+    CHAR16    *PathCopy;
+    CHAR16    *TempPath;
+
+
+    if (Path == NULL) {
+        return NULL;
+    }
+
+    PathCopy = StrDuplicate (Path);
+    if (PathCopy == NULL) {
+        return NULL;
+    }
+
+    CleanUpPathNameSlashes (PathCopy);
+
+    if (PathCopy[0] != L'\\') {
+        TempPath = PoolPrint (
+            L"\\%s", PathCopy
+        );
+        MY_FREE_POOL(PathCopy);
+        PathCopy = TempPath;
+    }
+
+    return PathCopy;
+} // CHAR16 * StrComparePathCopy()
+
 
 /**
 ** Confirms FirstString is shorter than or equal to SecondString.
@@ -108,19 +268,16 @@ CHAR16 * CapitalisedCase (
 
     while (1) {
         StringChar = InputString[IndexIn];
-        if (StringChar == L'\0') {
-            break;
-        }
+        if (StringChar == L'\0') break;
 
         // Handle word characters
         if ((
-                (StringChar < L'a') ||
-                (StringChar > L'z')
-            ) && (
-                (StringChar < L'A') ||
-                (StringChar > L'Z')
-            )
-        ) {
+            (StringChar < L'a') ||
+            (StringChar > L'z')
+        ) && (
+            (StringChar < L'A') ||
+            (StringChar > L'Z')
+        )) {
             if (StringChar != L'-') {
                 // Whitespace/Other: Copy as-is
                 ResultString[IndexOut] = StringChar;
@@ -129,13 +286,12 @@ CHAR16 * CapitalisedCase (
                 ResultString[IndexOut] = StringChar;
             }
             else if ((
-                    (InputString[IndexIn + 1] < L'a') ||
-                    (InputString[IndexIn + 1] > L'z')
-                ) && (
-                    (InputString[IndexIn + 1] < L'A') ||
-                    (InputString[IndexIn + 1] > L'Z')
-                )
-            ) {
+                (InputString[IndexIn + 1] < L'a') ||
+                (InputString[IndexIn + 1] > L'z')
+            ) && (
+                (InputString[IndexIn + 1] < L'A') ||
+                (InputString[IndexIn + 1] > L'Z')
+            )) {
                 // Whitespace/Other: Copy as-is
                 ResultString[IndexOut] = StringChar;
             }
@@ -144,13 +300,12 @@ CHAR16 * CapitalisedCase (
                 ResultString[IndexOut] = StringChar;
             }
             else if ((
-                    (InputString[IndexIn - 1] < L'a') ||
-                    (InputString[IndexIn - 1] > L'z')
-                ) && (
-                    (InputString[IndexIn - 1] < L'A') ||
-                    (InputString[IndexIn - 1] > L'Z')
-                )
-            ) {
+                (InputString[IndexIn - 1] < L'a') ||
+                (InputString[IndexIn - 1] > L'z')
+            ) && (
+                (InputString[IndexIn - 1] < L'A') ||
+                (InputString[IndexIn - 1] > L'Z')
+            )) {
                 // Whitespace/Other: Copy as-is
                 ResultString[IndexOut] = StringChar;
             }
@@ -167,15 +322,13 @@ CHAR16 * CapitalisedCase (
 
         // Start collecting a word
         WordLen = 0;
-        while (
-            (
-                (StringChar >= L'a') &&
-                (StringChar <= L'z')
-            ) || (
-                (StringChar >= L'A') &&
-                (StringChar <= L'Z')
-            )
-        ) {
+        while ((
+            (StringChar >= L'a') &&
+            (StringChar <= L'z')
+        ) || (
+            (StringChar >= L'A') &&
+            (StringChar <= L'Z')
+        )) {
             if (WordLen < (MAX_WORD_LEN - 1)) {
                 WordBuffer[WordLen] = StringChar;
 
@@ -199,49 +352,42 @@ CHAR16 * CapitalisedCase (
 
             // Handle "to" and "with" replacements
             if (MyStriCmp (
-                    WordBuffer,
-                    L"to"
-                )
-            ) {
+                WordBuffer,
+                L"to"
+            )) {
                 // Replace "to" with "into"
                 ResultString[IndexOut++] = L'i';
                 ResultString[IndexOut++] = L'n';
                 ResultString[IndexOut++] = L't';
                 ResultString[IndexOut++] = L'o';
             }
-            else if (
-                MyStriCmp (
-                    WordBuffer,
-                    L"with"
-                )
-            ) {
+            else if (MyStriCmp (
+                WordBuffer,
+                L"with"
+            )) {
                 // Force "with" to lowercase
                 ResultString[IndexOut++] = L'w';
                 ResultString[IndexOut++] = L'i';
                 ResultString[IndexOut++] = L't';
                 ResultString[IndexOut++] = L'h';
             }
-            else if (
-                MyStriCmp (
-                    WordBuffer,
-                    L"into"
-                )
-            ) {
+            else if (MyStriCmp (
+                WordBuffer,
+                L"into"
+            )) {
                 // Force "into" to lowercase
                 ResultString[IndexOut++] = L'i';
                 ResultString[IndexOut++] = L'n';
                 ResultString[IndexOut++] = L't';
                 ResultString[IndexOut++] = L'o';
             }
-            else if (
-                MyStriCmp (
-                    WordBuffer,
-                    L"standard"
-                ) || MyStriCmp (
-                    WordBuffer,
-                    L"normal"
-                )
-            ) {
+            else if (MyStriCmp (
+                WordBuffer,
+                L"standard"
+            ) || MyStriCmp (
+                WordBuffer,
+                L"normal"
+            )) {
                 // Replace "standard" with "Default"
                 ResultString[IndexOut++] = L'D';
                 ResultString[IndexOut++] = L'e';
@@ -295,11 +441,15 @@ CHAR16 * GetDelimiter (
     // DA-TAG: When 'InputDelimiter' is 'DEFAULT_STRING_DELIM', this also
     //         checks for the deprecated 'INITIAL_STRING_DELIM' as fallback.
     //         For all other delimiters, 'InputDelimiter' is used as is.
-    if (!MyStriCmp (InputDelimiter, DEFAULT_STRING_DELIM)) {
+    if (!MyStriCmp (
+        InputDelimiter, DEFAULT_STRING_DELIM
+    )) {
         return InputDelimiter;
     }
 
-    if (MyStrStr (String, INITIAL_STRING_DELIM)) {
+    if (MyStrStr (
+        String, INITIAL_STRING_DELIM
+    )) {
         return INITIAL_STRING_DELIM;
     }
 
@@ -1218,6 +1368,7 @@ BOOLEAN LimitStringLength (
 ) {
     UINTN     i;
     UINTN     DestSize;
+    UINTN     BaseSize;
     CHAR16   *SubString;
     CHAR16   *TempString;
     BOOLEAN   HasChanged;
@@ -1260,7 +1411,8 @@ BOOLEAN LimitStringLength (
                 &SubString[i]
             );
             if (TempString == NULL) {
-                // Memory Allocation Problem ... abort to avoid potential infinite loop!
+                // Memory Allocation Problem
+                // Abort to avoid potential infinite loop!
                 break;
             }
 
@@ -1285,12 +1437,27 @@ BOOLEAN LimitStringLength (
     );
 
     //BREAD_CRUMB(L"%a:  5", __func__);
+    BaseSize = StrLen (TheString);
+    StrTrimRight (TheString);
+
+    //BREAD_CRUMB(L"%a:  6", __func__);
     if (!HasChanged) {
-        //BREAD_CRUMB(L"%a:  5a 1", __func__);
+        //BREAD_CRUMB(L"%a:  6a 1", __func__);
         HasChanged = WasTruncated;
+
+        //BREAD_CRUMB(L"%a:  6a 2", __func__);
+        if (!HasChanged) {
+            //BREAD_CRUMB(L"%a:  6a 2a 1", __func__);
+            if (StrLen (TheString) < BaseSize) {
+                //BREAD_CRUMB(L"%a:  6a 2a 1a 1", __func__);
+                HasChanged = TRUE;
+            }
+            //BREAD_CRUMB(L"%a:  6a 2a 2", __func__);
+        }
+        //BREAD_CRUMB(L"%a:  6a 3", __func__);
     }
 
-    BREAD_CRUMB(L"%a:  6 - END:- return BOOLEAN HasChanged = '%s'", __func__,
+    BREAD_CRUMB(L"%a:  7 - END:- return BOOLEAN HasChanged = '%s'", __func__,
         (HasChanged) ? L"TRUE" : L"FALSE"
     );
     LOG_DECREMENT();
@@ -1749,7 +1916,7 @@ BOOLEAN IsListMatch (
         MY_FREE_POOL(OnePattern);
     } // while
 
-   return Found;
+    return Found;
 } // BOOLEAN IsListMatch()
 
 /**
@@ -1787,7 +1954,7 @@ BOOLEAN IsListItem (
         MY_FREE_POOL(OneItem);
     } // while
 
-   return Found;
+    return Found;
 } // BOOLEAN IsListItem()
 
 /**
@@ -2164,6 +2331,45 @@ EFI_GUID StringAsGuid (
 
     return Guid;
 } // EFI_GUID StringAsGuid()
+
+VOID AppendStringList (
+    IN OUT STRING_LIST **List,
+    IN OUT STRING_LIST **Last,
+    IN CHAR16           *Value
+) {
+    STRING_LIST         *NewItem;
+
+
+    if (List  == NULL ||
+        Last  == NULL ||
+        Value == NULL
+    ) {
+        return;
+    }
+
+    NewItem = AllocateZeroPool (
+        sizeof (STRING_LIST)
+    );
+    if (NewItem == NULL) {
+        return;
+    }
+
+    NewItem->Value = StrDuplicate (Value);
+    if (NewItem->Value == NULL) {
+        MY_FREE_POOL(NewItem);
+
+        return;
+    }
+
+    if (*List == NULL) {
+        *List = NewItem;
+    }
+    else {
+        (*Last)->Next = NewItem;
+    }
+
+    *Last = NewItem;
+} // VOID AppendStringList
 
 /**
 ** Delete the STRING_LIST pointed to by *StringList.

@@ -56,6 +56,7 @@ EFI_GUID StringAsGuid (CHAR16 *InString);
 
 
 
+BOOLEAN HasWhitespace (IN CHAR16 Char);
 BOOLEAN IsValidHex (IN CHAR16 *Input);
 BOOLEAN IsGuid (IN CHAR16 *UnknownString);
 BOOLEAN IsIn (IN CHAR16 *SmallString, IN CHAR16 *List);
@@ -106,6 +107,9 @@ BOOLEAN IsStriStr (
 CHAR16 * FindNumbers (IN CHAR16 *InString);
 CHAR16 * GuidAsString (EFI_GUID *GuidData);
 CHAR16 * SanitiseString (CHAR16 *InString);
+CHAR16 * StrComparePathCopy (IN CHAR16 *Path);
+CHAR16 * StrTrimDup (IN CHAR16 *Value);
+CHAR16 * StrTrimLeft (IN CHAR16 *Text);
 CHAR16 * MyStrStr (
     IN CHAR16 *String,
     IN CHAR16 *StrCharSet
@@ -130,11 +134,17 @@ CHAR16 * CapitalisedCase (
     IN CHAR16  *InputString,
     IN BOOLEAN  SpecialCases
 );
+CHAR16 * StrNormalizePath (
+    IN CHAR16  *Path,
+    IN BOOLEAN  AddLeadingSlash
+);
 
 
 
 VOID ToUpper (IN OUT CHAR16 *MyString);
 VOID ToLower (IN OUT CHAR16 *MyString);
+VOID StripBeyond (IN OUT CHAR16 *Text);
+VOID StrTrimRight (IN OUT CHAR16 *Text);
 VOID DeleteStringList (STRING_LIST *StringList);
 VOID MergeWords (
     IN OUT CHAR16 **MergeTo,
@@ -164,6 +174,11 @@ VOID MergeUniqueStrings (
 VOID MyUnicodeFilterString (
     IN OUT CHAR16   *String,
     IN     BOOLEAN   SingleLine
+);
+VOID AppendStringList (
+    IN OUT STRING_LIST **List,
+    IN OUT STRING_LIST **Last,
+    IN CHAR16           *Value
 );
 
 

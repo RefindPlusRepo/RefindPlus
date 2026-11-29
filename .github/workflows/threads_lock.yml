@@ -44,7 +44,7 @@ jobs:
           private-key: ${{ secrets.APP_PRIVATE_KEY }}
 
       - name: Repository Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Handle Issue Rate Limits_01
         uses: ./.github/actions/handle-rate-limits
@@ -168,6 +168,27 @@ jobs:
           process-only: 'issues'
 
 
+      - name: Handle Issue Rate Limits_07
+        uses: ./.github/actions/handle-rate-limits
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+
+      - name: Handle Issue Thread Lock_07
+        uses: dessant/lock-threads@v6
+        with:
+          github-token: ${{ steps.app-token.outputs.token }}
+          issue-lock-reason: ''
+          add-issue-labels: ''
+          issue-inactive-days: '180'
+          include-any-issue-labels: ''
+          remove-issue-labels: 'Stale, Tagged, Queries, Uncertain, Accepted, Parked, Prorogued'
+          issue-comment: |-
+            This thread is being locked.
+
+            Please use the [Discussions Feature](https://github.com/RefindPlusRepo/RefindPlus/discussions?discussions_q=sort%3Adate_created) for follow-on discussion or raise a new issue if appropriate.
+          process-only: 'issues'
+
+
   lock-threads-02:
     name: Lock PR Threads
     runs-on: ubuntu-latest
@@ -186,7 +207,7 @@ jobs:
           private-key: ${{ secrets.APP_PRIVATE_KEY }}
 
       - name: Repository Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Handle PR Rate Limits_01
         uses: ./.github/actions/handle-rate-limits
@@ -224,7 +245,7 @@ jobs:
           private-key: ${{ secrets.APP_PRIVATE_KEY }}
 
       - name: Repository Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Handle Discussion Rate Limits_01
         uses: ./.github/actions/handle-rate-limits

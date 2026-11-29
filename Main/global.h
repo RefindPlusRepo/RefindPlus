@@ -118,14 +118,14 @@
 
 #ifdef __MAKEWITH_GNUEFI
 // Define BBS Device Types
-#   define BBS_FLOPPY             (0x01)
-#   define BBS_HARDDISK           (0x02)
-#   define BBS_CDROM              (0x03)
-#   define BBS_PCMCIA             (0x04)
-#   define BBS_USB                (0x05)
-#   define BBS_EMBED_NETWORK      (0x06)
-#   define BBS_BEV_DEVICE         (0x80)
-#   define BBS_UNKNOWN            (0xFF)
+#   define BBS_FLOPPY          (0x01)
+#   define BBS_HARDDISK        (0x02)
+#   define BBS_CDROM           (0x03)
+#   define BBS_PCMCIA          (0x04)
+#   define BBS_USB             (0x05)
+#   define BBS_EMBED_NETWORK   (0x06)
+#   define BBS_BEV_DEVICE      (0x80)
+#   define BBS_UNKNOWN         (0xFF)
 #endif
 
 // BIOS Boot Specification (BBS) device types, as returned in DevicePath->Type field
@@ -547,7 +547,7 @@ typedef struct {
     BOOLEAN                     FoldLinuxKernels;
     BOOLEAN                     BootLogoScale;
     BOOLEAN                     BootLogoClear;
-    BOOLEAN                     BadRamTagWide;
+    BOOLEAN                     BadRamTagQwik;
     BOOLEAN                     RescanDXE;
     BOOLEAN                     HiddenTags;
     BOOLEAN                     LegacySync;

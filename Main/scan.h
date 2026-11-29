@@ -143,14 +143,21 @@ aa64_memtest.efi,aa64_memtest86p.efi,aa64_memtest86.efi"
 #endif
 
 #define BASE_LINUX_DISTROS \
-L"Arch,Artful,Bionic,CachyOS,Centos,Chakra,Crunchbang,Debian,Deepin,Devuan,\
-Elementary,EndeavourOS,Fedora,Frugalware,Gentoo,LinuxMint,\
-Mageia,Mandriva,Manjaro,OpenSUSE,Redhat,Slackware,SUSE,\
+L"Arch,Artful,Bionic,\
+CachyOS,Centos,\
+Chakra,Crunchbang,\
+Debian,Deepin,Devuan,\
+Elementary,EndeavourOS,\
+Fedora,Frugalware,Gentoo,LinuxMint,\
+Mageia,Mandriva,Manjaro,MX,Pop,Redhat,\
+Slackware,SteamOS,OpenSUSE,SUSE,\
 Kubuntu,Lubuntu,Xubuntu,Ubuntu,Void,Zorin"
 
 #define MAIN_LINUX_DISTROS \
-L"Arch,CachyOS,Debian,Deepin,Elementary,EndeavourOS,Fedora,Gentoo,\
-LinuxMint,Manjaro,OpenSUSE,Redhat,Slackware,SUSE,Ubuntu,Zorin"
+L"Arch,CachyOS,Debian,\
+Elementary,EndeavourOS,Fedora,\
+Gentoo,LinuxMint,Manjaro,MX,Pop,\
+Slackware,SteamOS,OpenSUSE,Ubuntu,Zorin"
 
 #define RECOVERY_NAME_HFS          L"HFS+ Instance"
 #define RECOVERY_NAME_APFS         L"APFS Instance"
@@ -166,6 +173,13 @@ EG_IMAGE * GetDiskBadge (IN UINT8 DiskType);
 
 LOADER_ENTRY * InitializeLoaderEntry (IN LOADER_ENTRY *Entry);
 LOADER_ENTRY * CopyLoaderEntry (IN LOADER_ENTRY *Entry);
+LOADER_ENTRY * AddLoaderEntry (
+    IN OUT CHAR16       *LoaderPath,
+    IN     CHAR16       *LoaderTitle,
+    IN OUT REFIT_VOLUME *Volume,
+    IN     BOOLEAN       SubScreenReturn,
+    IN     BOOLEAN       CheckLinux
+);
 
 REFIT_MENU_ENTRY * CopyMenuEntry (REFIT_MENU_ENTRY *Entry);
 
@@ -234,5 +248,3 @@ BOOLEAN FindTool (
 );
 
 #endif
-
-/* EOF */

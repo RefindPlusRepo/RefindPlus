@@ -356,15 +356,16 @@ VOID HandleSignedInt (
     }
 } // static VOID HandleSignedInt()
 
-// Parse a tool row offset without overflowing on large decimal input.
-// Invalid values leave the previous setting unchanged.
+// Parse row offset without large input overflow.
+// Sets default value of zero on invalid input.
 static
-VOID HandleRowToolsTune (
-    IN CHAR16 *Token
+VOID HandleTuneInput (
+    IN CHAR16 *Token,
+    OUT INTN  *Value
 ) {
     BOOLEAN Negative;
-    UINTN   Digit;
     UINTN   Magnitude;
+    UINTN   Digit;
     UINTN   Limit;
 
 
@@ -373,6 +374,7 @@ VOID HandleRowToolsTune (
         Token++;
     }
     if (*Token == L'\0') {
+        *Value = 0;
         return;
     }
 
@@ -380,15 +382,20 @@ VOID HandleRowToolsTune (
     Limit = (~(UINTN) 0) >> 1;
     while (*Token != L'\0') {
         if (*Token < L'0' || *Token > L'9') {
+            *Value = 0;
             return;
         }
+
         Digit = *Token++ - L'0';
-        Magnitude = (Magnitude > (Limit - Digit) / 10)
-            ? Limit : Magnitude * 10 + Digit;
+        Magnitude = (
+            Magnitude <= (Limit - Digit) / 10
+        ) ? Magnitude * 10 + Digit : Limit;
     }
 
-    GlobalConfig.RowToolsTune = Negative ? -(INTN) Magnitude : 0;
-} // static VOID HandleRowToolsTune()
+    *Value = (
+        Negative
+    ) ? (INTN) Magnitude : -(INTN) Magnitude;
+} // static VOID HandleTuneInput()
 
 // Handle a parameter with a single integer argument (unsigned)
 static
@@ -2948,7 +2955,7 @@ VOID ReadConfig (
                 #endif
 
                 // DA-TAG: Allows reset/override in 'included' config files
-                OutLoopHideui            = TRUE;
+                OutLoopHideui            =             TRUE;
                 GlobalConfig.HideUIFlags = HIDEUI_FLAG_NONE;
             }
 
@@ -2960,7 +2967,7 @@ VOID ReadConfig (
                 if (FLAG_X(L"none")) {
                     // DA-TAG: Required despite earlier reset
                     //         This will always be used if in token list
-                    GotNoneHideui            = TRUE;
+                    GotNoneHideui            =             TRUE;
                     GlobalConfig.HideUIFlags = HIDEUI_FLAG_NONE;
 
                     break;
@@ -2969,7 +2976,7 @@ VOID ReadConfig (
                 if (!GotHideuiAll) {
                     // DA-TAG: Arranged as so to prioritise 'none' above
                     if (FLAG_X(L"all")) {
-                        GotHideuiAll             = TRUE;
+                        GotHideuiAll             =            TRUE;
                         GlobalConfig.HideUIFlags = HIDEUI_FLAG_ALL;
                     }
                     else {
@@ -3021,7 +3028,7 @@ VOID ReadConfig (
                 GotGraphicsForAll = FALSE;
             }
             else {
-                GotGraphicsForAll        = TRUE;
+                GotGraphicsForAll        =                    TRUE;
                 GlobalConfig.GraphicsFor = GRAPHICS_FOR_EVERYTHING;
             }
 
@@ -3030,7 +3037,7 @@ VOID ReadConfig (
                 if (FLAG_X(L"none")) {
                     // DA-TAG: Required despite earlier resets
                     //         Takes precedence if in token list
-                    GotNoneGraphicsFor       = TRUE;
+                    GotNoneGraphicsFor       =              TRUE;
                     GlobalConfig.GraphicsFor = GRAPHICS_FOR_NONE;
                     break;
                 }
@@ -3038,7 +3045,7 @@ VOID ReadConfig (
                 if (!GotGraphicsForAll) {
                     // DA-TAG: Arranged as so to prioritise 'none' above
                     if (FLAG_X(L"everything")) {
-                        GotGraphicsForAll        = TRUE;
+                        GotGraphicsForAll        =                    TRUE;
                         GlobalConfig.GraphicsFor = GRAPHICS_FOR_EVERYTHING;
                     }
                     else {
@@ -3072,7 +3079,7 @@ VOID ReadConfig (
             GotSyncTrustAll = FALSE;
             if (!OuterLoop && !OutLoopSyncTrust) {
                 // DA-TAG: Allows reset/override in 'included' config files
-                OutLoopSyncTrust       = TRUE;
+                OutLoopSyncTrust       =               TRUE;
                 GlobalConfig.SyncTrust = ENFORCE_TRUST_NONE;
             }
 
@@ -3081,7 +3088,7 @@ VOID ReadConfig (
                 if (FLAG_X(L"none")) {
                     // DA-TAG: Required despite earlier reset
                     //         This will always be used if in token list
-                    GotNoneSyncTrust       = TRUE;
+                    GotNoneSyncTrust       =               TRUE;
                     GlobalConfig.SyncTrust = ENFORCE_TRUST_NONE;
                     break;
                 }
@@ -3089,7 +3096,7 @@ VOID ReadConfig (
                 if (!GotSyncTrustAll) {
                     // DA-TAG: Arranged as so to prioritise 'none' above
                     if (FLAG_X(L"every")) {
-                        GotSyncTrustAll        = TRUE;
+                        GotSyncTrustAll        =                TRUE;
                         GlobalConfig.SyncTrust = ENFORCE_TRUST_EVERY;
                     }
                     else {
@@ -3144,13 +3151,13 @@ VOID ReadConfig (
             TokenCount == 2 &&
             MyStriCmp (TokenList[0], L"log_level")
         ) {
-            #if REFIT_DEBUG > 0
+            // Skip in REL Build
+#if REFIT_DEBUG > 0
             if (!OuterLoop) {
                 UpdatedToken = LogUpdate (
                     TokenList[0], NotRunBefore, TRUE
                 );
             }
-            #endif
 
             // DA-TAG: Signed integer as *MAY* have negative value input
             HandleSignedInt (
@@ -3160,10 +3167,11 @@ VOID ReadConfig (
 
             GlobalConfig.LogLevel = LogLevelConfig;
 
-            // Sanitise levels
+            // Sanitise Levels
             if (0);
             else if (GlobalConfig.LogLevel < LOGLEVELOFF) GlobalConfig.LogLevel = LOGLEVELOFF;
             else if (GlobalConfig.LogLevel > MaxLogLevel) GlobalConfig.LogLevel = MaxLogLevel;
+#endif
         }
         else if (
             MyStriCmp (TokenList[0], L"also_scan_dirs")
@@ -3198,8 +3206,7 @@ VOID ReadConfig (
             );
         }
         else if (
-            MyStriCmp (TokenList[0], L"dont_scan_volumes" ) ||
-            MyStriCmp (TokenList[0], L"don't_scan_volumes")
+            MyStriCmp (TokenList[0], L"dont_scan_volumes")
         ) {
             #if REFIT_DEBUG > 0
             if (!OuterLoop) {
@@ -3209,8 +3216,8 @@ VOID ReadConfig (
             }
             #endif
 
-            // Note: Do not use HandleStrings() because it modifies slashes.
-            //       However, This might be present in the volume name.
+            // Note: Do not use HandleStrings() as it modifies slashes.
+            //       However, such might be present in the volume name.
             MY_FREE_POOL(GlobalConfig.DontScanVolumes);
             for (i = 1; i < TokenCount; i++) {
                 MergeStrings (
@@ -3220,26 +3227,7 @@ VOID ReadConfig (
             }
         }
         else if (
-            MyStriCmp (TokenList[0], L"dont_scan_files" ) ||
-            MyStriCmp (TokenList[0], L"don't_scan_files")
-        ) {
-            #if REFIT_DEBUG > 0
-            if (!OuterLoop) {
-                UpdatedToken = LogUpdate (
-                    TokenList[0], NotRunBefore, TRUE
-                );
-            }
-            #endif
-
-            // DA-TAG: Synced With Defaults Later
-            HandleStrings (
-                TokenList, TokenCount,
-                &(GlobalConfig.DontScanFiles)
-            );
-        }
-        else if (
-            MyStriCmp (TokenList[0], L"dont_scan_dirs" ) ||
-            MyStriCmp (TokenList[0], L"don't_scan_dirs")
+            MyStriCmp (TokenList[0], L"dont_scan_dirs")
         ) {
             #if REFIT_DEBUG > 0
             if (!OuterLoop) {
@@ -3256,8 +3244,24 @@ VOID ReadConfig (
             );
         }
         else if (
-            MyStriCmp (TokenList[0], L"dont_scan_tools" ) ||
-            MyStriCmp (TokenList[0], L"don't_scan_tools")
+            MyStriCmp (TokenList[0], L"dont_scan_files")
+        ) {
+            #if REFIT_DEBUG > 0
+            if (!OuterLoop) {
+                UpdatedToken = LogUpdate (
+                    TokenList[0], NotRunBefore, TRUE
+                );
+            }
+            #endif
+
+            // DA-TAG: Synced With Defaults Later
+            HandleStrings (
+                TokenList, TokenCount,
+                &(GlobalConfig.DontScanFiles)
+            );
+        }
+        else if (
+            MyStriCmp (TokenList[0], L"dont_scan_tools")
         ) {
             #if REFIT_DEBUG > 0
             if (!OuterLoop) {
@@ -3273,8 +3277,7 @@ VOID ReadConfig (
             );
         }
         else if (
-            MyStriCmp (TokenList[0], L"dont_scan_firmware" ) ||
-            MyStriCmp (TokenList[0], L"don't_scan_firmware")
+            MyStriCmp (TokenList[0], L"dont_scan_firmware")
         ) {
             #if REFIT_DEBUG > 0
             if (!OuterLoop) {
@@ -4562,14 +4565,9 @@ VOID ReadConfig (
             }
             #endif
 
-            // DA-TAG: Signed integer as *MAY* have negative value input
-            HandleSignedInt (
-                TokenList, TokenCount,
-                &(GlobalConfig.RowIconsTune)
+            HandleTuneInput (
+                TokenList[1], &(GlobalConfig.RowIconsTune)
             );
-
-            // Store as opposite number
-            GlobalConfig.RowIconsTune *= -1;
         }
         else if (
             TokenCount == 2 &&
@@ -4583,7 +4581,15 @@ VOID ReadConfig (
             }
             #endif
 
-            HandleRowToolsTune (TokenList[1]);
+            HandleTuneInput (
+                TokenList[1], &(GlobalConfig.RowToolsTune)
+            );
+            if (GlobalConfig.RowToolsTune < 1) {
+                // Positive value gets...
+                // negative value back.
+                // Clamp to Value Zero.
+                GlobalConfig.RowToolsTune = 0;
+            }
         }
         else if (
             TokenCount == 2 &&
@@ -4771,8 +4777,8 @@ VOID ReadConfig (
         }
         else if (
             MyStriCmp (TokenList[0], L"badram_tag_mode") ||
-            MyStriCmp (TokenList[0], L"badram_fix_type") ||
-            MyStriCmp (TokenList[0], L"badram_tag_type")
+            MyStriCmp (TokenList[0], L"badram_tag_type") ||
+            MyStriCmp (TokenList[0], L"badram_fix_type")
         ) {
             #if REFIT_DEBUG > 0
             if (!OuterLoop) {
@@ -4788,6 +4794,7 @@ VOID ReadConfig (
             );
         }
         else if (
+            MyStriCmp (TokenList[0], L"badram_tag_qwik") ||
             MyStriCmp (TokenList[0], L"badram_tag_wide") ||
             MyStriCmp (TokenList[0], L"badram_fix_wide")
         ) {
@@ -4799,7 +4806,7 @@ VOID ReadConfig (
             }
             #endif
 
-            GlobalConfig.BadRamTagWide = HandleBoolean (
+            GlobalConfig.BadRamTagQwik = HandleBoolean (
                 TokenList, TokenCount
             );
         }

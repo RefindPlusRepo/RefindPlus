@@ -42,6 +42,7 @@
 /**
 ** Modified for RefindPlus
 ** Copyright (c) 2020-2026 Dayo Akanji (sf.net/u/dakanji/profile)
+** Portions Copyright (c) 2026 Abdelkader Boudih
 ** Portions Copyright (c) 2021 Joe van Tunen (joevt@shaw.ca)
 **
 ** Modifications distributed under the preceding terms.
@@ -79,9 +80,14 @@ EFI_DEVICE_PATH_PROTOCOL EndDevicePath[] = {
 #define HFSPLUS_MAGIC0                   0x4442     /* 'BD' in ASCII for HFS  */
 #define HFSPLUS_MAGIC1                   0x2B48     /* 'H+' in ASCII for HFS+ */
 #define HFSPLUS_MAGIC2                   0x5848     /* 'HX' in ASCII for HFSX */
+
 #define REISERFS_SUPER_MAGIC_STRING      "ReIsErFs"
 #define REISER2FS_SUPER_MAGIC_STRING     "ReIsEr2Fs"
 #define REISER2FS_JR_SUPER_MAGIC_STRING  "ReIsEr3Fs"
+
+#define BASE_OFFSET_SUPER                       1024
+#define BASE_OFFSET_UUID                         104
+
 #define BTRFS_SIGNATURE                  "_BHRfS_M"
 #define XFS_SIGNATURE                    "XFSB"
 #define JFS_SIGNATURE                    "JFS1"
@@ -138,6 +144,7 @@ REFIT_VOLUME              **PreBootVolumes           = NULL;
 REFIT_VOLUME              **SystemVolumes            = NULL;
 REFIT_VOLUME              **DataVolumes              = NULL;
 
+UINTN                       WholeDiskCount           = 0;
 UINTN                       RecoveryVolumesAPFSCount = 0;
 UINTN                       RecoveryVolumesHFSCount  = 0;
 UINTN                       SkipApfsVolumesCount     = 0;
@@ -1470,12 +1477,14 @@ VOID SetFilesystemData (
     // Default to "Unknown" Type
     Volume->FSType = FS_TYPE_UNKNOWN;
 
-    if (BufferSize >= (1024 + 100)) {
-        Magic16 = (UINT16 *) (Buffer + 1024 + 56);
+    if (BufferSize >= (
+        BASE_OFFSET_SUPER + BASE_OFFSET_UUID + sizeof (EFI_GUID)
+    )) {
+        Magic16 = (UINT16 *)(Buffer + BASE_OFFSET_SUPER + 56);
         if (*Magic16 == EXT2_SUPER_MAGIC) {
             // Ext2/3/4
-            Ext2Compat   = (UINT32 *) (Buffer + 1024 + 92);
-            Ext2Incompat = (UINT32 *) (Buffer + 1024 + 96);
+            Ext2Compat   = (UINT32 *)(Buffer + BASE_OFFSET_SUPER + 92);
+            Ext2Incompat = (UINT32 *)(Buffer + BASE_OFFSET_SUPER + 96);
 
             if ((*Ext2Incompat & 0x0040) || (*Ext2Incompat & 0x0200)) {
                 // Check for extents or flex_bg
@@ -1492,15 +1501,18 @@ VOID SetFilesystemData (
 
             REFIT_CALL_3_WRAPPER(
                 gBS->CopyMem, &(Volume->VolUuid),
-                Buffer + 1024 + 104, sizeof (EFI_GUID)
+                Buffer + BASE_OFFSET_SUPER + BASE_OFFSET_UUID,
+                sizeof (EFI_GUID)
             );
 
             return;
         }
     } // Search for Ext2/3/4 magic
 
-    if (BufferSize >= (65536 + 100)) {
-        MagicString = (char *) (Buffer + 65536 + 52);
+    if (BufferSize >= (
+        65536 + 96 + sizeof (UINT32)
+    )) {
+        MagicString = (char *)(Buffer + 65536 + 52);
         if ((CompareMem (MagicString, REISERFS_SUPER_MAGIC_STRING,     8) == 0) ||
             (CompareMem (MagicString, REISER2FS_SUPER_MAGIC_STRING,    9) == 0) ||
             (CompareMem (MagicString, REISER2FS_JR_SUPER_MAGIC_STRING, 9) == 0)
@@ -1515,9 +1527,13 @@ VOID SetFilesystemData (
         }
     } // Search for ReiserFS magic
 
-    if (BufferSize >= (65536 + 64 + 8)) {
-        MagicString = (char *) (Buffer + 65536 + 64);
-        if (CompareMem (MagicString, BTRFS_SIGNATURE, 8) == 0) {
+    if (BufferSize >= (
+        65536 + 64 + sizeof (UINT64)
+    )) {
+        MagicString = (char *)(Buffer + 65536 + 64);
+        if (CompareMem (
+            MagicString, BTRFS_SIGNATURE, sizeof (UINT64)
+        ) == 0) {
             Volume->FSType = FS_TYPE_BTRFS;
 
             return;
@@ -1526,32 +1542,44 @@ VOID SetFilesystemData (
 
     if (BufferSize >= BASE_SIZE) {
         MagicString = (char *) Buffer;
-        if (CompareMem (MagicString, XFS_SIGNATURE, 4) == 0) {
+        if (CompareMem (
+            MagicString, XFS_SIGNATURE, sizeof (UINT32)
+        ) == 0) {
             Volume->FSType = FS_TYPE_XFS;
 
             return;
         }
     } // Search for XFS magic
 
-    if (BufferSize >= (32768 + 4)) {
-        MagicString = (char *) (Buffer + 32768);
-        if (CompareMem (MagicString, JFS_SIGNATURE, 4) == 0) {
+    if (BufferSize >= (
+        32768 + 4
+    )) {
+        MagicString = (char *)(Buffer + 32768);
+        if (CompareMem (
+            MagicString, JFS_SIGNATURE, sizeof (UINT32)
+        ) == 0) {
             Volume->FSType = FS_TYPE_JFS;
 
             return;
         }
     } // Search for JFS magic
 
-    if (BufferSize >= (1024 + 2)) {
-        Magic16 = (UINT16 *) (Buffer + 1024);
+
+    if (BufferSize >= (
+        BASE_OFFSET_SUPER + sizeof (UINT16)
+    )) {
+        Magic16 = (UINT16 *)(Buffer + BASE_OFFSET_SUPER);
         if ((*Magic16 == HFSPLUS_MAGIC0) ||
             (*Magic16 == HFSPLUS_MAGIC1) ||
             (*Magic16 == HFSPLUS_MAGIC2)
         ) {
-            if (BufferSize >= (1024 + 112)) {
+            if (BufferSize >= (
+                BASE_OFFSET_SUPER + BASE_OFFSET_SUPER + sizeof (UINT64)
+            )) {
                 REFIT_CALL_3_WRAPPER(
                     gBS->CopyMem, &(Volume->VolUuid),
-                    Buffer + 1024 + 104, sizeof (UINT64)
+                    Buffer + BASE_OFFSET_SUPER + BASE_OFFSET_SUPER,
+                    sizeof (UINT64)
                 );
             }
 
@@ -1566,31 +1594,39 @@ VOID SetFilesystemData (
         // These all have 0xAA55 at the end of the first sector, so we must
         // also search for NTFS, FAT12, FAT16, and FAT32 signatures to
         // figure out where to look for the filesystem serial numbers.
-        Magic16 = (UINT16 *) (Buffer + 510);
+        Magic16 = (UINT16 *)(Buffer + 510);
         if (*Magic16 == FAT_MAGIC) {
             MagicString = (char *) Buffer;
-            if (CompareMem (MagicString + 3, NTFS_SIGNATURE, 8) == 0) {
+            if (CompareMem (
+                MagicString + 3, NTFS_SIGNATURE, sizeof (UINT64)
+            ) == 0) {
                 Volume->FSType = FS_TYPE_NTFS;
                 REFIT_CALL_3_WRAPPER(
                     gBS->CopyMem, &(Volume->VolUuid),
                     Buffer + 0x48, sizeof (UINT64)
                 );
             }
-            else if (CompareMem (MagicString + 0x52, FAT32_SIGNATURE, 8) == 0) {
+            else if (CompareMem (
+                MagicString + 0x52, FAT32_SIGNATURE, sizeof (UINT64)
+            ) == 0) {
                 Volume->FSType = FS_TYPE_FAT32;
                 REFIT_CALL_3_WRAPPER(
                     gBS->CopyMem, &(Volume->VolUuid),
                     Buffer + 0x43, sizeof (UINT32)
                 );
             }
-            else if (CompareMem (MagicString + 0x36, FAT16_SIGNATURE, 8) == 0) {
+            else if (CompareMem (
+                MagicString + 0x36, FAT16_SIGNATURE, sizeof (UINT64)
+            ) == 0) {
                 Volume->FSType = FS_TYPE_FAT16;
                 REFIT_CALL_3_WRAPPER(
                     gBS->CopyMem, &(Volume->VolUuid),
                     Buffer + 0x27, sizeof (UINT32)
                 );
             }
-            else if (CompareMem (MagicString + 0x36, FAT12_SIGNATURE, 8) == 0) {
+            else if (CompareMem (
+                MagicString + 0x36, FAT12_SIGNATURE, sizeof (UINT64)
+            ) == 0) {
                 Volume->FSType = FS_TYPE_FAT12;
                 REFIT_CALL_3_WRAPPER(
                     gBS->CopyMem, &(Volume->VolUuid),
@@ -1615,7 +1651,7 @@ VOID SetFilesystemData (
     if (DevicePathType (Volume->DevicePath) == MEDIA_DEVICE_PATH &&
         DevicePathSubType (Volume->DevicePath) == MEDIA_VENDOR_DP
     ) {
-        GuidPathAPFS = (EFI_GUID *) ((UINT8 *) Volume->DevicePath + 0x04);
+        GuidPathAPFS = (EFI_GUID *)((UINT8 *) Volume->DevicePath + 0x04);
 
         if (GuidsAreEqual (GuidPathAPFS, &GuidFlagAPFS)) {
             Volume->FSType = FS_TYPE_APFS;
@@ -1714,9 +1750,6 @@ VOID ScanVolumeBootcode (
         Buffer, SAMPLE_SIZE, Volume
     );
 
-    // Initially Assume Volume is Bootable
-    *Bootable = TRUE;
-
     if ((Buffer[0] != 0)                         &&
         (*((UINT16 *)(Buffer + 510)) == 0xaa55)  &&
         (FindMem (Buffer, BASE_SIZE, "EXFAT", 5) == -1)
@@ -1725,10 +1758,10 @@ VOID ScanVolumeBootcode (
     }
 
     // Detect Specific Boot Codes
-    if (CompareMem (Buffer + 2,              "LILO", 4) == 0 ||
-        CompareMem (Buffer + 6,              "LILO", 4) == 0 ||
-        CompareMem (Buffer + 3,          "SYSLINUX", 8) == 0 ||
-        FindMem    (Buffer, SECTOR_SIZE, "ISOLINUX", 8) >= 0
+    if (CompareMem (Buffer + 2,              "LILO", sizeof (UINT32)) == 0 ||
+        CompareMem (Buffer + 6,              "LILO", sizeof (UINT32)) == 0 ||
+        CompareMem (Buffer + 3,          "SYSLINUX", sizeof (UINT64)) == 0 ||
+        FindMem    (Buffer, SECTOR_SIZE, "ISOLINUX", sizeof (UINT64)) >= 0
     ) {
         Volume->HasBootCode  = TRUE;
         Volume->OSIconName   = StrDuplicate (L"linux");
@@ -1804,8 +1837,8 @@ VOID ScanVolumeBootcode (
         FindMem (Buffer, BASE_SIZE, "OS2BOOT", 7) >= 0
     ) {
         Volume->HasBootCode  = TRUE;
-        Volume->OSIconName   = StrDuplicate (L"ecomstation");
-        Volume->OSName       = StrDuplicate (L"Instance: eComStation (Legacy)");
+        Volume->OSIconName   = StrDuplicate (L"os2,aos,arca,arcaos,ecomstation");
+        Volume->OSName       = StrDuplicate (L"Instance: ArcaOS/eComStation (Legacy)");
     }
     else if (FindMem (Buffer, BASE_SIZE, "Be Boot Loader", 14) >= 0) {
         Volume->HasBootCode  = TRUE;
@@ -1865,15 +1898,12 @@ VOID ScanVolumeBootcode (
 
     // Exit if no Bootcode
     if (!Volume->HasBootCode) {
-        *Bootable = FALSE;
-
         return;
     }
 
     // Exit if No MBR Partition Table
     if (*((UINT16 *)(Buffer + 510)) != 0xaa55) {
         Volume->HasBootCode = FALSE;
-        *Bootable = FALSE;
 
         return;
     }
@@ -1881,22 +1911,25 @@ VOID ScanVolumeBootcode (
     // Exit if no 'Mac-Style' Legacy Boot Support
     if (GlobalConfig.LegacyType != LEGACY_TYPE_MAC1) {
         Volume->HasBootCode = FALSE;
-        *Bootable = FALSE;
 
         return;
     }
 
     MbrTableFound = FALSE;
-    MbrTable = (MBR_PARTITION_INFO *) (Buffer + 446);
+    MbrTable = (MBR_PARTITION_INFO *)(Buffer + 446);
     for (i = 0; i < 4; i++) {
-        if (MbrTable[i].StartLBA && MbrTable[i].Size) {
+        if (MbrTable[i].Size &&
+            MbrTable[i].StartLBA
+        ) {
             MbrTableFound = TRUE;
 
             break;
         }
     }
     for (i = 0; i < 4; i++) {
-        if (MbrTable[i].Flags != 0x00 && MbrTable[i].Flags != 0x80) {
+        if (MbrTable[i].Flags != 0x00 &&
+            MbrTable[i].Flags != 0x80
+        ) {
             MbrTableFound = FALSE;
 
             break;
@@ -1905,10 +1938,10 @@ VOID ScanVolumeBootcode (
 
     if (MbrTableFound) {
         SizeMBR = 4 * 16;
+        MY_FREE_POOL(Volume->MbrPartitionTable);
         Volume->MbrPartitionTable = AllocatePool (SizeMBR);
         if (Volume->MbrPartitionTable == NULL) {
             Volume->HasBootCode = FALSE;
-            *Bootable = FALSE;
 
             return;
         }
@@ -1923,8 +1956,13 @@ VOID ScanVolumeBootcode (
         #endif
     }
 
+    // Volume is Bootable
+    *Bootable = TRUE;
+
     #if REFIT_DEBUG > 0
-    if (DoneHeadings && (MbrTableFound || Volume->HasBootCode)) {
+    if (DoneHeadings  && (
+        MbrTableFound || Volume->HasBootCode
+    )) {
         LogLineType = (
             SkipSpacing
         ) ? LOG_LINE_SAME : LOG_LINE_SPECIAL;
@@ -2389,7 +2427,9 @@ BOOLEAN HasWindowsBiosBootFiles (
     IN REFIT_VOLUME *Volume
 ) {
     if (Volume->RootDir == NULL) {
-        Volume->RootDir = LibOpenRoot (Volume->DeviceHandle);
+        Volume->RootDir = LibOpenRoot (
+            Volume->DeviceHandle
+        );
         if (Volume->RootDir == NULL) {
             return TRUE;
         }
@@ -2750,7 +2790,7 @@ VOID ScanExtendedPartition (
             break;
         }
 
-        EMbrTable = (MBR_PARTITION_INFO *) (SectorBuffer + 446);
+        EMbrTable = (MBR_PARTITION_INFO *)(SectorBuffer + 446);
 
         // Scan Logical Partitions in this EMBR
         NextExtCurrent = 0;
@@ -3159,6 +3199,7 @@ VOID ScanVolumes (VOID) {
 
     // Get all filesystem handles
     HandleCount = 0;
+    WholeDiskCount = 0;
     Status = LibLocateHandle (
         ByProtocol,
         &BlockIoProtocol, NULL,
@@ -3412,8 +3453,10 @@ VOID ScanVolumes (VOID) {
         RoleStr = NULL;
         VolumeRole = APFS_VOLUME_ROLE_UNKNOWN;
         if (0);
-        else if (IsStriStr (Volume->VolName, L"APFS/FileVault"           )) RoleStr = L"?* Type Entity-Container";
-        else if (MyStriCmp (Volume->VolName, L"Whole Disk Volume"        )) RoleStr = L" * Type Entity-WholeDisk";
+        else if (MyStriCmp (Volume->VolName, L"Whole Disk Volume")) {
+            RoleStr = L" * Type Entity-WholeDisk";
+            WholeDiskCount++;
+        }
         else if (GuidsAreEqual (&(Volume->PartTypeGuid), &GuidESP        )) RoleStr = L" * Part System EFI (ESP)";
         else if (GuidsAreEqual (&(Volume->PartTypeGuid), &GuidLinux      )) RoleStr = L" * Type Volume-LinuxCore";
         else if (GuidsAreEqual (&(Volume->PartTypeGuid), &gRootGuid      )) RoleStr = L" * Type Volume-LinuxRoot";
@@ -3422,10 +3465,11 @@ VOID ScanVolumes (VOID) {
         else if (GuidsAreEqual (&(Volume->PartTypeGuid), &GuidSwap       )) RoleStr = L" * Type Volume-LinuxSwap";
         else if (GuidsAreEqual (&(Volume->PartTypeGuid), &GuidRaid       )) RoleStr = L" * Type Volume-LinuxRAID";
         else if (GuidsAreEqual (&(Volume->PartTypeGuid), &GuidBasicData  )) RoleStr = L" * Type Volume-BasicData";
-        else if (IsStriStr (Volume->VolName, L"Optical Disc"             )) RoleStr = L" * Type Entity-OpticDisk";
-        else if (IsStriStr (PartType,        L"Apple RAID"               )) RoleStr = L" * Type Entity-AppleRAID";
         else if (AppleFirmware && MyStriCmp (Volume->VolName, L"BOOTCAMP")) RoleStr = L" * Part Windows BootCamp";
-        else if (MyStriCmp (Volume->VolName, L"Boot OS X"                )) RoleStr = L" * Part BootAssist (Mac)";
+        else if (IsStriStr       (Volume->VolName, L"APFS/FileVault"     )) RoleStr = L"?* Type Entity-Container";
+        else if (IsStriStr       (Volume->VolName, L"Optical Disc"       )) RoleStr = L" * Type Entity-OpticDisk";
+        else if (IsStriStr       (PartType,        L"Apple RAID"         )) RoleStr = L" * Type Entity-AppleRAID";
+        else if (MyStriCmp       (Volume->VolName, L"Boot OS X"          )) RoleStr = L" * Part BootAssist (Mac)";
         else if (GuidsAreEqual (&(Volume->PartTypeGuid), &GuidRecoveryHD )) RoleStr = L" * Part RecoveryHD (HFS)";
         else if (GuidsAreEqual (&(Volume->PartTypeGuid), &GuidWindowsRE  )) RoleStr = L" * Part RecoveryHD (Win)";
         else if (GuidsAreEqual (&(Volume->PartTypeGuid), &GuidReservedMS )) RoleStr = L" * Part ReservedHD (Win)";
@@ -3697,7 +3741,9 @@ VOID ScanVolumes (VOID) {
                     break;
                 }
 
-                if (CompareMem (SectorBuffer1, SectorBuffer2, BASE_SIZE) != 0) {
+                if (CompareMem (
+                    SectorBuffer1, SectorBuffer2, BASE_SIZE
+                ) != 0) {
                     continue;
                 }
 
@@ -4362,7 +4408,7 @@ CHAR16 * Basename (
     }
 
     return StrDuplicate (FileName);
-}
+} // CHAR16 * Basename()
 
 // Remove the extension from FileName -- for instance, if FileName is
 // "fred.xyz", returns "fred". If the filename contains no extension,
@@ -4403,7 +4449,9 @@ CHAR16 * StripSetExtension (
 CHAR16 * StripEfiExtension (
     IN CHAR16 *FileName
 ) {
-    return StripSetExtension(L".efi", FileName);
+    return StripSetExtension (
+        L".efi", FileName
+    );
 } // CHAR16 * StripExtension()
 
 //
@@ -4423,13 +4471,15 @@ INTN FindMem (
     BufferPtr = Buffer;
     BufferLength -= SearchStringLength;
     for (Offset = 0; Offset < BufferLength; Offset++, BufferPtr++) {
-        if (CompareMem (BufferPtr, SearchString, SearchStringLength) == 0) {
+        if (CompareMem (
+            BufferPtr, SearchString, SearchStringLength
+        ) == 0) {
             return (INTN) Offset;
         }
     }
 
     return -1;
-} // INTN FindMem
+} // INTN FindMem()
 
 // Takes an input pathname (*Path) and returns the part of the filename from
 // the final dot onwards, converted to lowercase. Returns a NULL string when
@@ -4448,7 +4498,9 @@ CHAR16 * FindExtension (
         return NULL;
     }
 
-    Extension = AllocateZeroPool (sizeof (CHAR16));
+    Extension = AllocateZeroPool (
+        sizeof (CHAR16)
+    );
     if (Extension == NULL) {
         return NULL;
     }
@@ -4481,7 +4533,7 @@ CHAR16 * FindExtension (
     }
 
     return Extension;
-} // CHAR16 *FindExtension()
+} // CHAR16 * FindExtension()
 
 // Takes an input pathname (*Path) and locates the final directory component
 // of that name. For instance, if the input path is 'EFI\foo\bar.efi', this
@@ -4530,7 +4582,7 @@ CHAR16 * FindLastDirName (
     }
 
     return Found;
-} // CHAR16 *FindLastDirName()
+} // CHAR16 * FindLastDirName()
 
 // Returns the directory portion of a pathname. For instance,
 // if FullPath is 'EFI\foo\bar.efi', this function returns the
@@ -4561,7 +4613,7 @@ CHAR16 * FindPath (
     }
 
     return PathOnly;
-}
+} // CHAR16 * FindPath()
 
 // Takes an input loadpath, splits it into disk and filename components, finds a matching
 // DeviceVolume, and returns that and the filename (*loader).

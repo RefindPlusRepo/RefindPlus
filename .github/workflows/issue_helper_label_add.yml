@@ -53,7 +53,7 @@ concurrency:
 
 jobs:
 
-  # ── Label: Abandoned ──────────────────────────────────────────────
+  # Label: Abandoned
   label_add_abandoned:
     name: Label - Add - Abandoned
     runs-on: ubuntu-latest
@@ -73,7 +73,7 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: gh issue edit "$ISSUE_NUMBER" --add-label 'Abandoned'
 
-  # ── Label: Bug ────────────────────────────────────────────────────
+  # Label: Bug
   label_add_bug:
     name: Label - Add - Bug
     runs-on: ubuntu-latest
@@ -112,7 +112,7 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: gh issue edit "$ISSUE_NUMBER" --remove-label 'Not-Planned,Uncertain,Confirmed,Cancelled,Accepted,Resolved,Triage,No-Log,Parked,Tagged,Stale,Config,Queries,Unclear,Invalid,Prorogued,Incomplete,Known-Issue,Cannot-Replicate'
 
-  # ── Label: Cancelled ──────────────────────────────────────────────
+  # Label: Cancelled
   label_add_cancelled:
     name: Label - Add - Cancelled
     runs-on: ubuntu-latest
@@ -143,7 +143,7 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: gh issue close "$ISSUE_NUMBER" --reason "completed"
 
-  # ── Label: Discussion ────────────────────────────────────────────
+  # Label: Discussion
   label_add_discussion:
     name: Label - Add - Discussion
     runs-on: ubuntu-latest
@@ -254,7 +254,7 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: gh issue lock "$ISSUE_NUMBER"
 
-  # ── Label: Dropped ────────────────────────────────────────────────
+  # Label: Dropped
   label_add_dropped:
     name: Label - Add - Dropped
     runs-on: ubuntu-latest
@@ -290,7 +290,7 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: gh issue lock "$ISSUE_NUMBER"
 
-  # ── Label: Noted ──────────────────────────────────────────────────
+  # Label: Noted
   label_add_noted:
     name: Label - Add - Noted
     runs-on: ubuntu-latest
@@ -334,7 +334,7 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: gh issue close "$ISSUE_NUMBER" --reason "completed"
 
-  # ── Label: Config ─────────────────────────────────────────────────
+  # Label: Config
   label_add_config:
     name: Label - Add - Config
     runs-on: ubuntu-latest
@@ -383,7 +383,7 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: gh issue close "$ISSUE_NUMBER" --reason "completed"
 
-  # ── Label: Cannot-Replicate ───────────────────────────────────────
+  # Label: Cannot-Replicate
   label_add_cannot-replicate:
     name: Label - Add - Cannot-Replicate
     runs-on: ubuntu-latest
@@ -414,7 +414,7 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: gh issue close "$ISSUE_NUMBER" --reason "completed"
 
-  # ── Label: Incomplete (Issues) ────────────────────────────────────
+  # Label: Incomplete (Issues)
   label_add_incomplete_issue:
     name: Label - Add - Incomplete - Issues
     runs-on: ubuntu-latest
@@ -463,7 +463,7 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: gh issue edit "$ISSUE_NUMBER" --remove-label 'Triage,No-Log'
 
-  # ── Label: Incomplete (Enhancement) ───────────────────────────────
+  # Label: Incomplete (Enhancement)
   label_add_incomplete_enhancement:
     name: Label - Add - Incomplete - Enhancement
     runs-on: ubuntu-latest
@@ -507,7 +507,7 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: gh issue edit "$ISSUE_NUMBER" --remove-label 'Triage,No-Log'
 
-  # ── Label: Invalid ────────────────────────────────────────────────
+  # Label: Invalid
   label_add_invalid:
     name: Label - Add - Invalid
     runs-on: ubuntu-latest
@@ -528,8 +528,8 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: gh issue edit "$ISSUE_NUMBER" --add-label 'Invalid'
 
-  # ── Label: Triage ─────────────────────────────────────────────────
-  label_add_pending:
+  # Label: Triage
+  label_add_triage:
     name: Label - Add - Triage
     runs-on: ubuntu-latest
 
@@ -549,7 +549,7 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: gh issue edit "$ISSUE_NUMBER" --add-label 'Triage'
 
-  # ── Label: Parked ─────────────────────────────────────────────────
+  # Label: Parked
   label_add_parked:
     name: Label - Add - Parked
     runs-on: ubuntu-latest
@@ -569,7 +569,7 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: gh issue edit "$ISSUE_NUMBER" --add-label 'Parked'
 
-  # ── Label: Prorogued ──────────────────────────────────────────────
+  # Label: Prorogued
   label_add_prorogued:
     name: Label - Add - Prorogued
     runs-on: ubuntu-latest
@@ -589,7 +589,7 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: gh issue edit "$ISSUE_NUMBER" --add-label 'Prorogued'
 
-  # ── Label: Resolved ───────────────────────────────────────────────
+  # Label: Resolved
   label_add_resolved:
     name: Label - Add - Resolved
     runs-on: ubuntu-latest
@@ -615,7 +615,7 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: gh issue edit "$ISSUE_NUMBER" --remove-label 'Unresolved'
 
-  # ── Label: Unresolved ─────────────────────────────────────────────
+  # Label: Unresolved
   label_add_unresolved:
     name: Label - Add - Unresolved
     runs-on: ubuntu-latest
@@ -641,7 +641,7 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: gh issue edit "$ISSUE_NUMBER" --remove-label 'Resolved'
 
-  # ── Label: Stale ──────────────────────────────────────────────────
+  # Label: Stale
   label_add_stale:
     name: Label - Add - Stale
     runs-on: ubuntu-latest
@@ -662,7 +662,7 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: gh issue edit "$ISSUE_NUMBER" --add-label 'Stale'
 
-  # ── Label: Tagged ─────────────────────────────────────────────────
+  # Label: Tagged
   label_add_tagged:
     name: Label - Add - Tagged
     runs-on: ubuntu-latest
@@ -683,7 +683,7 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: gh issue edit "$ISSUE_NUMBER" --add-label 'Tagged'
 
-  # ── Label: Queries ────────────────────────────────────────────────
+  # Label: Queries
   label_add_queries:
     name: Label - Add - Queries
     runs-on: ubuntu-latest
@@ -704,7 +704,7 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: gh issue edit "$ISSUE_NUMBER" --add-label 'Queries'
 
-  # ── Label: Upstream ───────────────────────────────────────────────
+  # Label: Upstream
   label_add_upstream:
     name: Label - Add - Upstream
     runs-on: ubuntu-latest
@@ -725,7 +725,7 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: gh issue edit "$ISSUE_NUMBER" --add-label 'Upstream'
 
-  # ── Label: Enhancement only ───────────────────────────────────────
+  # Label: Enhancement only
   label_add_enhancement:
     name: Label - Add - Enhancement - Only
     runs-on: ubuntu-latest
@@ -751,7 +751,7 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: gh issue edit "$ISSUE_NUMBER" --remove-label 'Triage,No-Log,Queries'
 
-  # ── Label: Not-Planned + Enhancement ─────────────────────────────
+  # Label: Not-Planned + Enhancement
   label_add_not-planned_enhancement:
     name: Label - Add - Not-Planned_and_Enhancement
     runs-on: ubuntu-latest
@@ -782,7 +782,7 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: gh issue close "$ISSUE_NUMBER" --reason "not planned"
 
-  # ── Label: Not-Planned only ──────────────────────────────────────
+  # Label: Not-Planned only
   label_add_not-planned:
     name: Label - Add - Not-Planned - Only
     runs-on: ubuntu-latest

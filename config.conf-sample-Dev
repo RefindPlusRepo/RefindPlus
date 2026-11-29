@@ -23,12 +23,12 @@
 # NOTES:
 # 1. A screen notice is shown on boot when errors were met.
 #
-# 2. The maximum allowable number of address range entries is 20.
+# 2. The maximum allowable number of address range entries is 24.
 #    Supplied address range entries above this limit are ignored.
 #
 # 3. The maximum allowable individual address range entry size is 1.0GB.
 #    However, a limit of 4.0GB is applied when 'badram_tag_mode' is '1'.
-#    The 4.0GB limit is attempted for 'Modes-2to9-with-badram_tag_wide'.
+#    The 4.0GB limit is attempted for 'Modes-2to9-with-badram_tag_qwik'.
 #    Individual address regions greater than the size limit are ignored.
 #
 #
@@ -104,7 +104,7 @@
 #
 # Active When Commented Out (Optimises Marking Modes 2 to 9)
 #
-#badram_tag_wide 0
+#badram_tag_qwik 0
 
 # Proceed automatically when on-screen notices
 # are shown. When this option is active, RefindPlus
@@ -651,6 +651,11 @@
 #   0    - Maintain default icon row position (mid screen)
 #  -1    - Move icon rows to the lower third of the screen
 #
+# NOTE:
+# 1. Disabled whenever setting is active:- 'text-only'.
+# 2. Disabled whenever tool icons are not being displayed.
+#
+#
 # Defaults to Zero When Commented Out (Does Not Move the Icon Rows)
 #
 #row_icons_move -1
@@ -660,18 +665,26 @@
 # position of icon rows on the main RefindPlus screen. This adjustment may
 # be needed to finetune the 'row_icons_move' outcome upwards or downwards.
 #
+# NOTE:
+# 1. Disabled whenever setting is active:- 'text-only'.
+# 2. Disabled whenever tool icons are not being displayed.
+#
+#
 # Defaults to Zero When Commented Out (Does Not Adjust the Icon Rows)
 #
 #row_icons_tune 5
 
-# Separately move tool icons down beyond the 'row_icons_move/tune' settings.
-# Negative pixel values move the tools down. Positive values reset the offset to zero.
-# The selection highlight, shared entry label and timeout follow the tools.
-# Extra movement is limited by the space above hints (or the screen bottom
-# when hints are hidden). If the default layout already has no room, tools
-# stay at their usual separation below loaders. Tools or text may be clipped.
+# Separately offsets tool icons further below the 'row_icons_move/tune' outcomes.
+# Negative offset values move the tools down and positive values are set to zero.
+# The selection highlight, shared entry labels and timeout follow the tools row.
+# User defined offsets are bounded to keep displayed tools and text above hints
+# (or the screen bottom when hints are hidden). On screens too small to display
+# the complete group, the tool icon display and associated text may be clipped.
 #
-# NB: Ignored when no tool icons are displayed, such as in Text Mode.
+# NOTE:
+# 1. Disabled whenever setting is active:- 'text-only'.
+# 2. Disabled whenever tool icons are not being displayed.
+#
 #
 # Defaults to Zero When Commented Out (Preserves the Existing Layout)
 #

@@ -147,7 +147,7 @@ REFIT_CONFIG GlobalConfig = {
     .FoldLinuxKernels          =                    TRUE,
     .BootLogoScale             =                    TRUE,
     .BootLogoClear             =                    TRUE,
-    .BadRamTagWide             =                    TRUE,
+    .BadRamTagQwik             =                    TRUE,
     .RescanDXE                 =                    TRUE,
     .HiddenTags                =                    TRUE,
     .LegacySync                =                    TRUE,
@@ -301,7 +301,7 @@ LOADER_ENTRY         **FwUpdateEntryItems                    = NULL;
 
 #define BOOT_FIX_STR_01    L"Disable AMFI Check"
 #define BOOT_FIX_STR_02    L"Disable Compatibility Check"
-#define BOOT_FIX_STR_03    L"Disable nvRAM Panic Logging"
+#define BOOT_FIX_STR_03    L"Disable Panic Logs in nvRAM"
 
 extern VOID              InitBooterLog (VOID);
 
@@ -342,7 +342,7 @@ extern EFI_GRAPHICS_OUTPUT_PROTOCOL *GOPDraw;
 
 #ifdef __MAKEWITH_TIANO
 static
-EFI_STATUS CheckStatusOC (VOID){
+EFI_STATUS CheckStatusOC (VOID) {
   EFI_STATUS   Status;
   VOID        *Bootstrap;
   EFI_GUID     GuidBootstrapOC = OC_BOOTSTRAP_GUID_VALUE;
@@ -429,7 +429,7 @@ VOID InitMainMenu (VOID) {
 
 static
 EFI_STATUS StoreBootArgsNvram (
-    IN  VOID      *VariableData OPTIONAL
+    IN  VOID    *VariableData OPTIONAL
 ) {
     EFI_STATUS   Status;
     UINTN        VariableSize;
@@ -1082,10 +1082,10 @@ EFI_STATUS StoreArgs (
 static
 VOID SetBootArgs (VOID) {
     #if REFIT_DEBUG > 0
-    CHAR16  *MsgStr;
-    BOOLEAN  LogDisableCheckAMFI;
-    BOOLEAN  LogDisableCheckCompat;
-    BOOLEAN  LogDisableNvramPanicLog;
+    CHAR16       *MsgStr;
+    BOOLEAN       LogDisableCheckAMFI;
+    BOOLEAN       LogDisableCheckCompat;
+    BOOLEAN       LogDisableNvramPanicLog;
     #endif
 
     EFI_STATUS    Status;
@@ -1509,7 +1509,7 @@ EFI_STATUS NoNvramPanicLog (VOID) {
 static
 EFI_STATUS TrimCoerce (VOID) {
     #if REFIT_DEBUG > 0
-    CHAR16 *MsgStr;
+    CHAR16       *MsgStr;
     #endif
 
     EFI_STATUS    Status;
@@ -1589,7 +1589,7 @@ EFI_STATUS EFIAPI HandleProtocolEx (
     IN   EFI_GUID    *Protocol,
     OUT  VOID       **Interface
 ) {
-    EFI_STATUS Status;
+    EFI_STATUS        Status;
 
 
     Status = REFIT_CALL_6_WRAPPER(
@@ -1603,7 +1603,9 @@ EFI_STATUS EFIAPI HandleProtocolEx (
 
 static
 VOID RemapOpenProtocol (VOID) {
-    if (GOPDraw == NULL && UGADraw == NULL) {
+    if (GOPDraw == NULL &&
+        UGADraw == NULL
+    ) {
         // GOP and UGA Absent
         // Early Return
         return;
@@ -1631,7 +1633,7 @@ VOID RemapOpenProtocol (VOID) {
 
 static
 UINTN RunTrustSync (
-    LOADER_ENTRY *Entry
+    LOADER_ENTRY              *Entry
 ) {
     #if REFIT_DEBUG > 0
     CHAR16                    *MsgStr;
@@ -1772,7 +1774,7 @@ UINTN RunTrustSync (
 
     egDisplayMessage (
         L"Restart in Native Boot Chain", &BGColorBase,
-        CENTER, 3, L"PauseSeconds"
+        CENTER, 2, L"PauseSeconds"
     );
 
     #if REFIT_DEBUG > 0
@@ -1954,11 +1956,11 @@ static
 CHAR16 * GetMacVersion (
     IN  REFIT_FILE   *File
 ) {
-    UINTN    i;          // To stop runaway loops
-    CHAR16  *Line;
-    CHAR16  *TypeMacOS;
-    BOOLEAN  CheckNext;
-    BOOLEAN  BreakLoop;
+    UINTN             i;          // To stop runaway loops
+    CHAR16           *Line;
+    CHAR16           *TypeMacOS;
+    BOOLEAN           CheckNext;
+    BOOLEAN           BreakLoop;
 
 
     TypeMacOS = LABEL_UNKNOWN;
@@ -2131,8 +2133,8 @@ BOOLEAN HandleToolSelection (
 
 static
 BOOLEAN ShowInfoRecoveryMac (
-    CHAR16        *ToolPurpose,
-    LOADER_ENTRY **ReturnEntryItem OPTIONAL
+    CHAR16                    *ToolPurpose,
+    LOADER_ENTRY             **ReturnEntryItem OPTIONAL
 ) {
     EFI_STATUS                 Status;
     UINTN                      i, j;
@@ -2168,7 +2170,11 @@ BOOLEAN ShowInfoRecoveryMac (
             );
             if (FileName == NULL) break;
 
-            for (VolumeIndex = 0; VolumeIndex < RecoveryVolumesHFSCount; VolumeIndex++) {
+            for (
+                VolumeIndex = 0;
+                VolumeIndex < RecoveryVolumesHFSCount;
+                VolumeIndex++
+            ) {
                 if (RecoveryVolumesHFS[VolumeIndex]->RootDir != NULL &&
                     IsValidTool (RecoveryVolumesHFS[VolumeIndex], FileName)
                 ) {
@@ -2185,7 +2191,9 @@ BOOLEAN ShowInfoRecoveryMac (
                         MY_FREE_FILE(TempFile);
                     }
 
-                    MenuEntryItem = AllocateZeroPool (sizeof (LOADER_ENTRY));
+                    MenuEntryItem = AllocateZeroPool (
+                        sizeof (LOADER_ENTRY)
+                    );
                     if (MenuEntryItem != NULL) {
                         MenuEntryItem->me.Title = PoolPrint (
                             L"%s - %s",
@@ -2219,7 +2227,11 @@ BOOLEAN ShowInfoRecoveryMac (
 
                 for (j = 0; j < SystemVolumesCount; j++) {
                     SkipSystemVolume = FALSE;
-                    for (VolumeIndex = 0; VolumeIndex < SkipApfsVolumesCount; VolumeIndex++) {
+                    for (
+                        VolumeIndex = 0;
+                        VolumeIndex < SkipApfsVolumesCount;
+                        VolumeIndex++
+                    ) {
                         if (GuidsAreEqual (
                             &(SkipApfsVolumes[VolumeIndex]->VolUuid),
                             &(SystemVolumes[j]->VolUuid))
@@ -2288,8 +2300,8 @@ BOOLEAN ShowInfoRecoveryMac (
 
 static
 BOOLEAN ShowInfoRecoveryWin (
-    CHAR16        *ToolPurpose,
-    LOADER_ENTRY **ReturnEntryItem OPTIONAL
+    CHAR16                    *ToolPurpose,
+    LOADER_ENTRY             **ReturnEntryItem OPTIONAL
 ) {
     UINTN                      i, j;
     UINTN                      VolumeIndex;
@@ -2324,7 +2336,11 @@ BOOLEAN ShowInfoRecoveryWin (
                     &RecoverVol
                 );
 
-                for (VolumeIndex = 0; VolumeIndex < VolumesCount; VolumeIndex++) {
+                for (
+                    VolumeIndex = 0;
+                    VolumeIndex < VolumesCount;
+                    VolumeIndex++
+                ) {
                     if (Volumes[VolumeIndex]->RootDir != NULL        &&
                         IsValidTool (Volumes[VolumeIndex], FileName) &&
                         (
@@ -2384,8 +2400,8 @@ BOOLEAN ShowInfoRecoveryWin (
 
 static
 BOOLEAN ShowInfoMemTest (
-    CHAR16        *ToolPurpose,
-    LOADER_ENTRY **ReturnEntryItem OPTIONAL
+    CHAR16                    *ToolPurpose,
+    LOADER_ENTRY             **ReturnEntryItem OPTIONAL
 ) {
     CHAR16                    *ToolLoc;
 
@@ -2458,7 +2474,7 @@ BOOLEAN ShowInfoMemTest (
 **/
 static
 CHAR16 * DynamicShellList (
-    IN CHAR16 *Path
+    IN CHAR16                       *Path
 ) {
     EFI_STATUS                       Status;
     EFI_SIMPLE_FILE_SYSTEM_PROTOCOL *SimpleFS;
@@ -2611,8 +2627,8 @@ CHAR16 * DynamicShellList (
 
 static
 BOOLEAN ShowInfoShell (
-    CHAR16        *ToolPurpose,
-    LOADER_ENTRY **ReturnEntryItem OPTIONAL
+    CHAR16                   *ToolPurpose,
+    LOADER_ENTRY            **ReturnEntryItem OPTIONAL
 ) {
     #if REFIT_DEBUG > 0
     BOOLEAN CheckMute = FALSE;
@@ -2738,8 +2754,8 @@ BOOLEAN ShowInfoShell (
 
 static
 BOOLEAN ShowInfoGPTSync (
-    CHAR16        *ToolPurpose,
-    LOADER_ENTRY **ReturnEntryItem OPTIONAL
+    CHAR16                    *ToolPurpose,
+    LOADER_ENTRY             **ReturnEntryItem OPTIONAL
 ) {
     static BOOLEAN             RunOnce = FALSE;
     static REFIT_MENU_SCREEN  *ToolInfoMenu = NULL;
@@ -2778,8 +2794,8 @@ BOOLEAN ShowInfoGPTSync (
 
 static
 BOOLEAN ShowInfoGDisk (
-    CHAR16        *ToolPurpose,
-    LOADER_ENTRY **ReturnEntryItem OPTIONAL
+    CHAR16                    *ToolPurpose,
+    LOADER_ENTRY             **ReturnEntryItem OPTIONAL
 ) {
     static BOOLEAN             RunOnce = FALSE;
     static REFIT_MENU_SCREEN  *ToolInfoMenu = NULL;
@@ -2818,8 +2834,8 @@ BOOLEAN ShowInfoGDisk (
 
 static
 BOOLEAN ShowInfoMOK (
-    CHAR16        *ToolPurpose,
-    LOADER_ENTRY **ReturnEntryItem OPTIONAL
+    CHAR16                    *ToolPurpose,
+    LOADER_ENTRY             **ReturnEntryItem OPTIONAL
 ) {
     static BOOLEAN             RunOnce = FALSE;
     static REFIT_MENU_SCREEN  *ToolInfoMenu = NULL;
@@ -2858,8 +2874,8 @@ BOOLEAN ShowInfoMOK (
 
 static
 BOOLEAN ShowInfoFwUpdate (
-    CHAR16        *ToolPurpose,
-    LOADER_ENTRY **ReturnEntryItem OPTIONAL
+    CHAR16                    *ToolPurpose,
+    LOADER_ENTRY             **ReturnEntryItem OPTIONAL
 ) {
     static BOOLEAN             RunOnce = FALSE;
     static REFIT_MENU_SCREEN  *ToolInfoMenu = NULL;
@@ -2898,8 +2914,8 @@ BOOLEAN ShowInfoFwUpdate (
 
 static
 BOOLEAN ShowInfoNetBoot (
-    CHAR16        *ToolPurpose,
-    LOADER_ENTRY **ReturnEntryItem OPTIONAL
+    CHAR16                    *ToolPurpose,
+    LOADER_ENTRY             **ReturnEntryItem OPTIONAL
 ) {
     static BOOLEAN             RunOnce = FALSE;
     static REFIT_MENU_SCREEN  *ToolInfoMenu = NULL;
@@ -2938,7 +2954,7 @@ BOOLEAN ShowInfoNetBoot (
 
 static
 BOOLEAN ShowInfoCleanNvram (
-    CHAR16 *ToolPurpose
+    CHAR16                    *ToolPurpose
 ) {
     INTN                       DefaultEntry;
     UINTN                      i, j;
@@ -3005,7 +3021,9 @@ BOOLEAN ShowInfoCleanNvram (
 
         AddMenuInfoLine (ToolInfoMenu, L"", FALSE);
 
-        MenuEntryCleanNvram = AllocateZeroPool (sizeof (REFIT_MENU_ENTRY));
+        MenuEntryCleanNvram = AllocateZeroPool (
+            sizeof (REFIT_MENU_ENTRY)
+        );
         if (MenuEntryCleanNvram == NULL) {
             FreeMenuScreen (&ToolInfoMenu);
             break;
@@ -3057,7 +3075,7 @@ BOOLEAN ShowInfoCleanNvram (
 static
 VOID AboutRefindPlus (VOID) {
     #if REFIT_DEBUG > 0
-    BOOLEAN CheckMute = FALSE;
+    BOOLEAN            CheckMute = FALSE;
     #endif
 
     EFI_STATUS         Status;
@@ -3160,6 +3178,15 @@ VOID AboutRefindPlus (VOID) {
         TRUE
     );
 
+    AddMenuInfoLine (
+        AboutMenu,
+        PoolPrint (
+            L"Legacy Boot        : %s",
+            FlagCSM
+        ),
+        TRUE
+    );
+
     // Always show CSR status on  Mac.
     // Even if Mac OS is not detected.
     // Only if Mac OS is active on PC.
@@ -3203,15 +3230,6 @@ VOID AboutRefindPlus (VOID) {
         );
         MY_FREE_POOL(TmpStr);
     }
-
-    AddMenuInfoLine (
-        AboutMenu,
-        PoolPrint (
-            L"Legacy Boot        : %s",
-            FlagCSM
-        ),
-        TRUE
-    );
 
     AddMenuInfoLine (
         AboutMenu,
@@ -3336,9 +3354,9 @@ EFI_STATUS GetHardwareNvramVariable (
     OUT VOID     **VariableData,
     OUT UINTN     *VariableSize  OPTIONAL
 ) {
-    EFI_STATUS   Status;
-    UINTN        BufferSize;
-    VOID        *TmpBuffer;
+    EFI_STATUS     Status;
+    UINTN          BufferSize;
+    VOID          *TmpBuffer;
 
 
     // Pass in a zero-size buffer to find the required buffer size.
@@ -3387,10 +3405,10 @@ EFI_STATUS SetHardwareNvramVariable (
     IN  UINTN      VariableSize,
     IN  VOID      *VariableData OPTIONAL
 ) {
-    EFI_STATUS   Status;
-    VOID        *OldBuf;
-    UINTN        OldSize;
-    BOOLEAN      SettingMatch;
+    EFI_STATUS     Status;
+    VOID          *OldBuf;
+    UINTN          OldSize;
+    BOOLEAN        SettingMatch;
 
 
     OldSize = 0;
@@ -3473,7 +3491,7 @@ VOID StoreLoaderName (
 
 // Rescan for boot loaders
 VOID RescanAll (
-    BOOLEAN Reconnect
+    BOOLEAN  Reconnect
 ) {
     #if REFIT_DEBUG > 0
     BOOLEAN  TmpLevel;
@@ -3684,19 +3702,18 @@ BOOLEAN SecureBootUninstall (VOID) {
 static
 VOID ConfigFilenameSync (VOID) {
     if (GlobalConfig.ConfigFilename == NULL) {
-        GlobalConfig.ConfigFilename  = L"config.conf";
+        GlobalConfig.ConfigFilename  = L"refindplus.conf";
     }
 } // static VOID ConfigFilenameSync()
 
-// Sets the global configuration filename. Will be "config.conf" unless
-// the "-c" command-line option, which takes precedence, is set.
-// Retains the default name if an error is encountered.
+// Sets the global configuration filename.
+// The "-c" commandline option takes precedence.
 static
 VOID SetConfigFilename (
-    EFI_HANDLE ImageHandle
+    EFI_HANDLE                  ImageHandle
 ) {
     #if REFIT_DEBUG > 0
-    BOOLEAN CheckMute = FALSE;
+    BOOLEAN                     CheckMute = FALSE;
     #endif
 
     EFI_STATUS                  Status;
@@ -3760,27 +3777,10 @@ VOID SetConfigFilename (
     MY_MUTELOGGER_OFF;
 
     LOG_MSG("%s", MsgStr);
-    LOG_MSG("\n");
-    #endif
-
-    MsgStr = L"         Try Default:- 'config.conf / refind.conf'";
-    #if REFIT_DEBUG > 0
-    MY_MUTELOGGER_SET;
-    #endif
-    PrintUglyText (MsgStr, NEXTLINE);
-    REFIT_CALL_2_WRAPPER(
-        gST->ConOut->SetAttribute,
-        gST->ConOut, ATTR_BASIC
-    );
-    #if REFIT_DEBUG > 0
-    MY_MUTELOGGER_OFF;
-
-    LOG_MSG("%s", MsgStr);
     LOG_MSG("\n\n");
     #endif
 
     PauseSeconds (9);
-
     ConfigFilenameSync();
 } // static VOID SetConfigFilename()
 
@@ -3851,8 +3851,8 @@ VOID AdjustDefaultSelection (VOID) {
                 TmpStr = L"Changed to Previous Selection";
             }
             else {
-                LOG_MSG("\n");
                 TmpStr = L"Changed to Preferred Selection";
+                LOG_MSG("\n");
             }
             BRK_MIN("INFO: ");
             LOG_MSG("%s:- '%s'", TmpStr, Element);
@@ -3889,7 +3889,7 @@ VOID LogRevisionInfo (
     UINT16            CompileSize,
     BOOLEAN           DoEFICheck
 ) {
-    static BOOLEAN FirstRun = TRUE;
+    static BOOLEAN    FirstRun = TRUE;
 
 
     if (FirstRun) {
@@ -4080,15 +4080,13 @@ VOID ResetCall (
 ) {
     #if REFIT_DEBUG > 0
     CHAR16            *MsgStr;
-    #endif
 
 
     egDisplayMessage (
         TypeStr, &BGColorBase,
-        CENTER, 3, L"PauseSeconds"
+        CENTER, 2, L"PauseSeconds"
     );
 
-    #if REFIT_DEBUG > 0
     MsgStr = (
         IsRestart
     ) ? StrDuplicate (
@@ -4162,7 +4160,7 @@ EFI_STATUS EFIAPI efi_main (
 
     EFI_STATUS         Status;
     EFI_TIME           Now;
-    UINTN              i, k;
+    UINTN              i, j, k;
     UINTN              Trigger;
     UINT8              ResetNVRam;
     INTN               MenuExit;
@@ -4421,8 +4419,8 @@ EFI_STATUS EFIAPI efi_main (
     /* Get/Set Config File */
     SetConfigFilename (ImageHandle);
     if (!FileExists (SelfDir, GlobalConfig.ConfigFilename)) {
-        // Try alternate file
-        GlobalConfig.ConfigFilename = L"refindplus.conf";
+        // Try default file
+        GlobalConfig.ConfigFilename = L"config.conf";
 
         if (!FileExists (SelfDir, GlobalConfig.ConfigFilename)) {
             ConfigWarn = TRUE;
@@ -4454,7 +4452,7 @@ EFI_STATUS EFIAPI efi_main (
     Status = ManageBadRam (
         GlobalConfig.BadRamTagList,
         GlobalConfig.BadRamTagType,
-        GlobalConfig.BadRamTagWide
+        GlobalConfig.BadRamTagQwik
     );
     if (Status != EFI_SUCCESS &&
         Status != EFI_NOT_READY &&
@@ -4663,7 +4661,7 @@ EFI_STATUS EFIAPI efi_main (
     switch (GlobalConfig.LegacyType) {
         case LEGACY_TYPE_MAC1: FlagCSM = StrDuplicate (L"Apple-Style on Mac"); break;
         case LEGACY_TYPE_MAC2: FlagCSM = StrDuplicate (L"UEFI-Style on Mac" ); break;
-        case LEGACY_TYPE_MAC3: FlagCSM = StrDuplicate (L"Absent: Cat3 Mac"  ); break;
+        case LEGACY_TYPE_MAC3: FlagCSM = StrDuplicate (L"None on Cat3 Mac"  ); break;
         case LEGACY_TYPE_MAC8: FlagCSM = StrDuplicate (L"Assumed on Mac"    ); break;
         case LEGACY_TYPE_MAC9: FlagCSM = StrDuplicate (L"Broken on Mac"     ); break;
         case LEGACY_TYPE_UEFI: FlagCSM = StrDuplicate (L"UEFI-Style"        ); break;
@@ -5342,31 +5340,6 @@ EFI_STATUS EFIAPI efi_main (
             continue;
         }
 
-        if (!OneMainLoop &&
-            ChosenOption->Tag == TAG_REBOOT
-        ) {
-            // Flag at least one loop done
-            OneMainLoop = TRUE;
-
-            #if REFIT_DEBUG > 0
-            LOG_MSG(
-                "INFO: Invalid Post-Load Reboot Call ... Ignore Reboot Call"
-            );
-            TypeStr = L"Mitigated Potential Persistent Primed Keystroke Buffer";
-            ALT_LOG(1, LOG_STAR_SEPARATOR, L"%s", TypeStr);
-            LOG_MSG("%s      %s", OffsetNext, TypeStr);
-            LOG_MSG("\n\n");
-            #endif
-
-            TypeStr = L"Aborted Invalid System Reset Call ... Please Try Again";
-            egDisplayMessage (
-                TypeStr, &BGColorFail,
-                CENTER, 4, L"PauseSeconds"
-            );
-
-            continue;
-        }
-
         if (MenuExit == MENU_EXIT_TIMEOUT &&
             GlobalConfig.ShutdownAfterTimeout
         ) {
@@ -5844,7 +5817,43 @@ EFI_STATUS EFIAPI efi_main (
                         KeepTrustChain = TRUE;
                     }
                 }
+                else if (OurLoaderEntry->OSType == '2') {
+                    if (!OurLoaderEntry->UseGraphicsMode) {
+                        OurLoaderEntry->UseGraphicsMode = (
+                            GlobalConfig.GraphicsFor & GRAPHICS_FOR_EVERYTHING
+                        );
+                    }
+
+                    #if REFIT_DEBUG > 0
+                    // DA-TAG: Using separate instances of 'Received User Input'
+                    LOG_MSG("%s:",
+                        (
+                            GlobalConfig.DirectBoot
+                        ) ? L"Run DirectBoot" : L"Received User Input"
+                    );
+                    MsgStr = StrDuplicate (
+                        L"Load Instance: ArcasOS"
+                    );
+                    ALT_LOG(1, LOG_THREE_STAR_SEP, L"%s", MsgStr);
+                    LOG_MSG(
+                        "%s  - %s:- '%s'",
+                        OffsetNext, MsgStr, EntryPath
+                    );
+                    MY_FREE_POOL(MsgStr);
+                    #endif
+
+                    SkipTrustChain = TRUE;
+                    if (GlobalConfig.SyncTrust & ENFORCE_TRUST_OTHERS) {
+                        KeepTrustChain = TRUE;
+                    }
+                }
                 else {
+                    if (!OurLoaderEntry->UseGraphicsMode) {
+                        OurLoaderEntry->UseGraphicsMode = (
+                            GlobalConfig.GraphicsFor & GRAPHICS_FOR_EVERYTHING
+                        );
+                    }
+
                     i = 0;
                     while (GlobalConfig.HandleVentoy && !FoundVentoy) {
                         VentoyName = FindCommaDelimited (
@@ -6131,21 +6140,28 @@ EFI_STATUS EFIAPI efi_main (
 
                 RunOurTool = ShowInfoCleanNvram (TypeStr);
                 if (!RunOurTool) {
-                    // Early Exit
+                    #if REFIT_DEBUG > 0
+                    TypeStr = L"Could *NOT* Find CleanNVram";
+                    egDisplayMessage (
+                        TypeStr, &BGColorFail,
+                        CENTER, 2, L"PauseSeconds"
+                    );
+                    #endif
+
                     break;
                 }
 
-                i = 0;
+                k = 0;
                 while (!FoundTool) {
                     FilePath = FindCommaDelimited (
-                        GlobalConfig.ToolLocations, i++
+                        GlobalConfig.ToolLocations, k++
                     );
                     if (FilePath == NULL) break;
 
-                    k = 0;
+                    j = 0;
                     while (!FoundTool) { // Deliberate
                         FileName = FindCommaDelimited (
-                            NVRAMCLEAN_FILES, k++
+                            NVRAMCLEAN_FILES, j++
                         );
                         if (FileName == NULL) break;
 
@@ -6158,7 +6174,7 @@ EFI_STATUS EFIAPI efi_main (
                                 OurLoaderEntry = AllocateZeroPool (
                                     sizeof (LOADER_ENTRY)
                                 );
-                                if (OurLoaderEntry) {
+                                if (OurLoaderEntry != NULL) {
                                     OurLoaderEntry->me.Title = StrDuplicate (
                                         TypeStr
                                     );
@@ -6168,8 +6184,7 @@ EFI_STATUS EFIAPI efi_main (
                                     FoundTool                  =            TRUE;
                                 }
 
-                                // Break out of 'for' loop
-                                break;
+                                break; // 'for' loop
                             }
 
                             MY_FREE_POOL(MsgStr);
