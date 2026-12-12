@@ -1979,28 +1979,29 @@ UINTN ComputeRowPosYTools (VOID) {
 
 
     DefaultPosY = IconRowPosY + TileSizes[0] + TILE_YSPACING;
-    if (GlobalConfig.RowToolsTune == 0 || CountRowTools == 0) {
+    if (GlobalConfig.RowToolsTune <= 0 || CountRowTools == 0) {
         return DefaultPosY;
     }
 
     // Keep the selection tile, label and timeout above the fixed hints.
     // Reserve text space with hidden labels: painting clears that line.
-    MaxPosition = (INTN)(
-        ScreenH - TileSizes[1] - TILE_YSPACING - (TextLineHeight() * 2)
-    );
+    MaxPosition = (INTN) ScreenH
+        - ((INTN) TextLineHeight() * 2)
+        - (INTN) TileSizes[1]
+        - TILE_YSPACING;
     if (!(GlobalConfig.HideUIFlags & HIDEUI_FLAG_HINTS)) {
-        MaxPosition -= (egGetFontHeight() * 3);
+        MaxPosition -= ((INTN) egGetFontHeight() * 3);
     }
 
     // Preserve original row separation on cramped screens.
     if (MaxPosition < 1 ||
-        MaxPosition > DefaultPosY
+        MaxPosition <= (INTN) DefaultPosY
     ) {
         return DefaultPosY;
     }
 
     Available = (UINTN) MaxPosition - DefaultPosY;
-    if (GlobalConfig.RowToolsTune > Available) {
+    if (Available <= (UINTN) GlobalConfig.RowToolsTune) {
         return (UINTN) MaxPosition;
     }
 
@@ -2568,6 +2569,10 @@ UINTN DrawMenuScreen (
             StatusP = pdUpdateState();
         }
 
+        Status = REFIT_CALL_2_WRAPPER(
+            gST->ConIn->ReadKeyStroke,
+            gST->ConIn, &key
+        );
         if (!EFI_ERROR(Status)) {
             PointerActive    = FALSE;
             DrawSelection    =  TRUE;
