@@ -727,8 +727,6 @@ VOID ShowTextInfoLines (
         return;
     }
 
-    BeginTextScreen (Screen->Title);
-
     REFIT_CALL_2_WRAPPER(
         gST->ConOut->SetAttribute,
         gST->ConOut, ATTR_BASIC
@@ -2419,7 +2417,7 @@ UINTN DrawMenuScreen (
         }
     }
     else {
-        if (!AllowGraphicsMode && IsMainMenu) {
+        if (!AllowGraphicsMode && IsMainMenu && GlobalConfig.ScreensaverTime == -1) {
             TextScreenHeader (
                 Screen->Title
             );
@@ -2654,12 +2652,6 @@ UINTN DrawMenuScreen (
                         SaveScreen();
                         State.PaintAll   = TRUE;
                         TimePostKeyPress =    0;
-
-                        if (!AllowGraphicsMode) {
-                            TextScreenHeader (
-                                Screen->Title
-                            );
-                        }
                     }
                 }
             } // if/else !HaveTimeout && GlobalConfig.ScreensaverTime < 1
@@ -3128,7 +3120,8 @@ VOID TextMenuStyle (
 
         break;
         case MENU_FUNCTION_PAINT_ALL:
-            // Paint Whole Screen ... Initially and After Scrolling
+            // Clear the previous menu even when this screen has no info lines.
+            TextScreenHeader (Screen->Title);
             ShowTextInfoLines (Screen);
             for (i = 0; i <= State->MaxIndex; i++) {
                 if (i >= State->FirstVisible && i <= State->LastVisible) {
@@ -3137,23 +3130,16 @@ VOID TextMenuStyle (
                         2, MenuPosY + (i - State->FirstVisible)
                     );
 
-                    if (i == State->CurrentSelection) {
+                    if (DisplayStrings[i]) {
                         REFIT_CALL_2_WRAPPER(
                             gST->ConOut->SetAttribute,
-                            gST->ConOut, ATTR_CHOICE_CURRENT
+                            gST->ConOut,
+                            (i == State->CurrentSelection) ? ATTR_CHOICE_CURRENT : ATTR_CHOICE_BASIC
                         );
-                    }
-                    else {
-                        if (DisplayStrings[i]) {
-                            REFIT_CALL_2_WRAPPER(
-                                gST->ConOut->SetAttribute,
-                                gST->ConOut, ATTR_CHOICE_BASIC
-                            );
-                            REFIT_CALL_2_WRAPPER(
-                                gST->ConOut->OutputString,
-                                gST->ConOut, DisplayStrings[i]
-                            );
-                        }
+                        REFIT_CALL_2_WRAPPER(
+                            gST->ConOut->OutputString,
+                            gST->ConOut, DisplayStrings[i]
+                        );
                     }
                 }
             } // for
