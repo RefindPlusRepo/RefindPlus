@@ -1616,11 +1616,8 @@ VOID BltClearScreen (
 
     BREAD_CRUMB(L"%a:  2", __func__);
     BannerPass = (
-        !IsBoot ||
-        (
-            ShowBanner &&
-            !(GlobalConfig.HideUIFlags & HIDEUI_FLAG_BANNER)
-        )
+        !(GlobalConfig.HideUIFlags & HIDEUI_FLAG_BANNER) &&
+        (!IsBoot || ShowBanner)
     );
     if (!BannerPass) {
         BREAD_CRUMB(L"%a:  2a 1", __func__);
