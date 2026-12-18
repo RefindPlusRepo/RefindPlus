@@ -722,12 +722,12 @@ VOID ShowTextInfoLines (
     UINTN i;
 
 
+    BeginTextScreen (Screen->Title);
+
     if (Screen->InfoLineCount == 0) {
         // Early Return
         return;
     }
-
-    BeginTextScreen (Screen->Title);
 
     REFIT_CALL_2_WRAPPER(
         gST->ConOut->SetAttribute,
@@ -2280,7 +2280,6 @@ UINTN DrawMenuScreen (
 
     EFI_STATUS                  Status;
     EFI_STATUS                  StatusP;
-    BOOLEAN                     Rotated;
     BOOLEAN                     IsMainMenu;
     BOOLEAN                     HaveTimeout;
     BOOLEAN                     UserKeyScan;
@@ -2486,9 +2485,9 @@ UINTN DrawMenuScreen (
     }
     #endif
 
-    PreviousTime                         =    -1;
-    TimePostKeyPress                     =     0;
-    UserKeyPress = UserKeyScan = Rotated = FALSE;
+    PreviousTime               =    -1;
+    TimePostKeyPress           =     0;
+    UserKeyPress = UserKeyScan = FALSE;
     while (MenuExit == MENU_EXIT_ZERO) {
         // Update the screen
         pdClear (TRUE);
@@ -2513,29 +2512,6 @@ UINTN DrawMenuScreen (
             }
         }
         pdDraw();
-
-        // DA-TAG: Investigate This
-        //         Toggle the selection once to work around failure to
-        //         display the default selection on load in text mode.
-        //         This is a workaround ... Proper solution needed.
-        if (!Rotated) {
-            Rotated = TRUE;
-            if (State.ScrollMode == SCROLL_MODE_TEXT) {
-                if (State.CurrentSelection < State.MaxIndex) {
-                    UpdateScroll (&State, SCROLL_LINE_DOWN);
-                    REFIT_CALL_1_WRAPPER(gBS->Stall, 1250);
-                    UpdateScroll (&State, SCROLL_LINE_UP);
-                }
-                else if (State.CurrentSelection > 0) {
-                    UpdateScroll (&State, SCROLL_LINE_UP);
-                    REFIT_CALL_1_WRAPPER(gBS->Stall, 1250);
-                    UpdateScroll (&State, SCROLL_LINE_DOWN);
-                }
-                else {
-                    UpdateScroll (&State, SCROLL_NONE);
-                }
-            }
-        }
 
         if (HaveTimeout) {
             CurrentTime = (TimeoutCountdown + 5) / 10;
@@ -3137,23 +3113,15 @@ VOID TextMenuStyle (
                         2, MenuPosY + (i - State->FirstVisible)
                     );
 
-                    if (i == State->CurrentSelection) {
+                    if (DisplayStrings[i]) {
                         REFIT_CALL_2_WRAPPER(
-                            gST->ConOut->SetAttribute,
-                            gST->ConOut, ATTR_CHOICE_CURRENT
+                            gST->ConOut->SetAttribute, gST->ConOut,
+                            (i == State->CurrentSelection) ? ATTR_CHOICE_CURRENT : ATTR_CHOICE_BASIC
                         );
-                    }
-                    else {
-                        if (DisplayStrings[i]) {
-                            REFIT_CALL_2_WRAPPER(
-                                gST->ConOut->SetAttribute,
-                                gST->ConOut, ATTR_CHOICE_BASIC
-                            );
-                            REFIT_CALL_2_WRAPPER(
-                                gST->ConOut->OutputString,
-                                gST->ConOut, DisplayStrings[i]
-                            );
-                        }
+                        REFIT_CALL_2_WRAPPER(
+                            gST->ConOut->OutputString,
+                            gST->ConOut, DisplayStrings[i]
+                        );
                     }
                 }
             } // for
