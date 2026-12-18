@@ -31,7 +31,7 @@
 #endif
 
 #if __has_attribute(always_inline)
-#define FORCE_INLINE __attribute__((always_inline))
+#define FORCE_INLINE static __inline__ __attribute__((always_inline))
 #else
 #define FORCE_INLINE static __always_inline
 #endif
