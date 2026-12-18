@@ -722,6 +722,8 @@ VOID ShowTextInfoLines (
     UINTN i;
 
 
+    BeginTextScreen (Screen->Title);
+
     if (Screen->InfoLineCount == 0) {
         // Early Return
         return;
@@ -2278,7 +2280,6 @@ UINTN DrawMenuScreen (
 
     EFI_STATUS                  Status;
     EFI_STATUS                  StatusP;
-    BOOLEAN                     Rotated;
     BOOLEAN                     IsMainMenu;
     BOOLEAN                     HaveTimeout;
     BOOLEAN                     UserKeyScan;
@@ -2417,7 +2418,7 @@ UINTN DrawMenuScreen (
         }
     }
     else {
-        if (!AllowGraphicsMode && IsMainMenu && GlobalConfig.ScreensaverTime == -1) {
+        if (!AllowGraphicsMode && IsMainMenu) {
             TextScreenHeader (
                 Screen->Title
             );
@@ -2484,9 +2485,9 @@ UINTN DrawMenuScreen (
     }
     #endif
 
-    PreviousTime                         =    -1;
-    TimePostKeyPress                     =     0;
-    UserKeyPress = UserKeyScan = Rotated = FALSE;
+    PreviousTime               =    -1;
+    TimePostKeyPress           =     0;
+    UserKeyPress = UserKeyScan = FALSE;
     while (MenuExit == MENU_EXIT_ZERO) {
         // Update the screen
         pdClear (TRUE);
@@ -2511,29 +2512,6 @@ UINTN DrawMenuScreen (
             }
         }
         pdDraw();
-
-        // DA-TAG: Investigate This
-        //         Toggle the selection once to work around failure to
-        //         display the default selection on load in text mode.
-        //         This is a workaround ... Proper solution needed.
-        if (!Rotated) {
-            Rotated = TRUE;
-            if (State.ScrollMode == SCROLL_MODE_TEXT) {
-                if (State.CurrentSelection < State.MaxIndex) {
-                    UpdateScroll (&State, SCROLL_LINE_DOWN);
-                    REFIT_CALL_1_WRAPPER(gBS->Stall, 1250);
-                    UpdateScroll (&State, SCROLL_LINE_UP);
-                }
-                else if (State.CurrentSelection > 0) {
-                    UpdateScroll (&State, SCROLL_LINE_UP);
-                    REFIT_CALL_1_WRAPPER(gBS->Stall, 1250);
-                    UpdateScroll (&State, SCROLL_LINE_DOWN);
-                }
-                else {
-                    UpdateScroll (&State, SCROLL_NONE);
-                }
-            }
-        }
 
         if (HaveTimeout) {
             CurrentTime = (TimeoutCountdown + 5) / 10;
@@ -2652,6 +2630,12 @@ UINTN DrawMenuScreen (
                         SaveScreen();
                         State.PaintAll   = TRUE;
                         TimePostKeyPress =    0;
+
+                        if (!AllowGraphicsMode) {
+                            TextScreenHeader (
+                                Screen->Title
+                            );
+                        }
                     }
                 }
             } // if/else !HaveTimeout && GlobalConfig.ScreensaverTime < 1
@@ -3120,8 +3104,7 @@ VOID TextMenuStyle (
 
         break;
         case MENU_FUNCTION_PAINT_ALL:
-            // Clear the previous menu even when this screen has no info lines.
-            TextScreenHeader (Screen->Title);
+            // Paint Whole Screen ... Initially and After Scrolling
             ShowTextInfoLines (Screen);
             for (i = 0; i <= State->MaxIndex; i++) {
                 if (i >= State->FirstVisible && i <= State->LastVisible) {
@@ -3132,8 +3115,7 @@ VOID TextMenuStyle (
 
                     if (DisplayStrings[i]) {
                         REFIT_CALL_2_WRAPPER(
-                            gST->ConOut->SetAttribute,
-                            gST->ConOut,
+                            gST->ConOut->SetAttribute, gST->ConOut,
                             (i == State->CurrentSelection) ? ATTR_CHOICE_CURRENT : ATTR_CHOICE_BASIC
                         );
                         REFIT_CALL_2_WRAPPER(
